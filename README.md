@@ -24,14 +24,23 @@ restart. Don't remove the extension or use another folder: that would delete wha
   pick **GIFs, Videos, Photos** or **Text** (no pictures at all, not even in a quoted post). The sliders button has more:
   people you follow, links, replies, the date a post was written, and language. Press **Save** to keep a search as a button.
   Right-click it to rename or remove it.
+
+  ![Searching bookmarks for "sunset", with seven matching posts in the grid and a Save button under the search box](screenshots/02-search.png)
+
 - **The grid** button shows everything as a wall of tiles, in the column, or as wide as you drag it. Hover to play videos and
   GIFs, and click to see one large. Ctrl-click opens the post.
+
+  ![Bookmarks shown as a grid of picture, video, GIF and text tiles, below the search bar, media filters and tags](screenshots/01-grid.png)
+
 - In the **large view**, scroll to zoom in where the mouse is, drag to move, and double-click to reset. Videos and GIFs have
   frame-by-frame buttons, speed and loop. Keys: arrows, `T` tag, `F` find similar, `L` like (or `B` bookmark), `Space` play,
   `,` and `.` one frame, `+` `-` `0` zoom.
 - **Tags**: use **Tag** in the large view, or right-click a tile's heart or X's own Bookmark button on any post. A post that
   isn't bookmarked yet is bookmarked along with its first tag. Click a tag under the bar to see just those, and right-click
   it to rename or remove it.
+
+  ![The Tags menu open on a grid tile, with #recipes chosen and "weeknight" typed in the box for a new tag](screenshots/03-tags.png)
+
 - **Several at once**: in X's own lists, press the box under a post's profile picture, on any page. On a post's own page only
   posts with pictures or videos have one. In the grid, press the box in a tile's corner, or the Select button in the bar, which
   is there while the grid is open. Shift-click takes everything in between, and Escape ends it. You can then tag them or copy
@@ -39,6 +48,9 @@ restart. Don't remove the extension or use another folder: that would delete wha
 - The sliders button can also **sort** what's remembered (oldest first, by account, longest videos, shuffled and more), pick
   videos by length, shape and quality, hide copies of the same picture, and list the accounts you save from most. These
   don't go together with what only X's search knows: language, people you follow, links and replies.
+
+  ![The filter menu sorting videos longest first and showing only those over 3 minutes, with choices for people you follow, links, replies, date and language](screenshots/04-filters.png)
+
 - **Find similar** shows the bookmarks that look most like a picture, even if it's cropped, flipped or recoloured. It goes by
   shapes and colours, and only knows pictures you've scrolled past in the grid.
 - **Find older ones** goes further back than X's search does, as you scroll. X only loads more when you scroll or press
@@ -49,6 +61,8 @@ restart. Don't remove the extension or use another folder: that would delete wha
   choices.
 - **Settings** open from the extension's icon in Chrome's toolbar. **Back up** saves your bookmarks, tags and searches to a
   file, and **Import** adds them on another computer. Import never removes anything.
+
+  ![The extension's settings, with Remember bookmarks turned on and buttons for Forget them, Import, Back up and Report a problem](screenshots/05-settings.png)
 
 ## Privacy
 The bookmarks it remembers, your tags and small fingerprints of pictures stay on this computer, and only once you've agreed
