@@ -1,0 +1,91 @@
+# When a push to main changes the version in manifest.json, build the zip, tag
+# that version, and publish a GitHub release with the zip. If the version is
+# the same as before the push, nothing is released. If the tag already exists,
+# a second release is not created.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: See whether the version changed
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+
+          VERSION="$(node -p "JSON.parse(require('fs').readFileSync('manifest.json','utf8')).version")"
+          TAG="v${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+          PREVIOUS=""
+          if [ "${BEFORE}" != "0000000000000000000000000000000000000000" ]; then
+            git fetch --no-tags origin "${BEFORE}"
+            if git cat-file -e "${BEFORE}:manifest.json" 2>/dev/null; then
+              PREVIOUS="$(git show "${BEFORE}:manifest.json" | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version")"
+            fi
+          fi
+
+          if [ "${VERSION}" = "${PREVIOUS}" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Version ${VERSION} is unchanged; nothing to release."
+            exit 0
+          fi
+
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "Version changed from ${PREVIOUS:-none} to ${VERSION}."
+
+          set +e
+          git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null
+          TAG_STATUS=$?
+          set -e
+          if [ "${TAG_STATUS}" -eq 0 ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Tag ${TAG} already exists; not creating a second release."
+          elif [ "${TAG_STATUS}" -eq 2 ]; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Could not check whether tag ${TAG} exists."
+            exit "${TAG_STATUS}"
+          fi
+
+      - name: Build the extension zip
+        if: steps.version.outputs.changed == 'true' && steps.version.outputs.exists == 'false'
+        run: node tools/build.mjs
+
+      - name: Create the GitHub release
+        if: steps.version.outputs.changed == 'true' && steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          ZIP="dist/bookmark-filter-search-${VERSION}.zip"
+          test -f "${ZIP}"
+          gh release create "${TAG}" "${ZIP}" --title "${TAG}" --notes "Bookmark Filter & Search ${VERSION}"
