@@ -4,19 +4,21 @@
 
   const gaps = new Map(); // a video's key -> the shortest time seen between two of its pictures, in seconds
 
-  const showsMedia = (row) => Boolean(row.querySelector(
-    'video, [data-testid="videoPlayer"], img[src*="pbs.twimg.com/media/"], img[src*="video_thumb/"]',
-  ));
-
   /** Which kinds of media a post has, or null when that isn't known yet. */
   function kindsOf(postId, row) {
     lookUp(postId);
     const post = known(postId);
+    if (post?.quoted) lookUp(post.quoted);
     // "Text" means no pictures at all, so a post that quotes one with a photo doesn't count.
-    if (post) return post.kinds.length || showsMedia(row) ? post.kinds : ["text"];
+    if (post?.kinds.length) return post.kinds;
+    const quoted = post?.quoted ? known(post.quoted) : null;
+    if (quoted?.kinds.length) return [];
     if (gifsOnScreen(row).length) return ["gif"];
     if (row.querySelector("video")) return ["video"];
-    return photosOnScreen(row).length ? ["photo"] : null;
+    if (photosOnScreen(row).length) return ["photo"];
+    // Known, with nothing of its own: text, unless a quoted post is still being looked up.
+    if (post) return post.quoted && !quoted ? null : ["text"];
+    return null;
   }
 
   Object.assign(globalThis.XKeepPosts, {

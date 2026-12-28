@@ -45,8 +45,10 @@
   }
 
   // Asks page.js to look the post up. The answer arrives before dispatchEvent returns.
+  // A post can be published before its media is filled in, so an empty answer is looked up again.
   function lookUp(postId, { insist = false } = {}) {
-    if (posts.has(postId)) return;
+    const post = posts.get(postId);
+    if (post && (insist ? post.items.length : post.items.length || post.kinds.length)) return;
     document.dispatchEvent(new CustomEvent("xkeep:need", { detail: insist ? `${postId} thorough` : postId }));
   }
 
