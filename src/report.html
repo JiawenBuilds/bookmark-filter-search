@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Report a problem - Bookmark Filter &amp; Search</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fff; --fg: #0f1419; --dim: #536471; --line: #dfe5e9; --field: #f5f8fa; --accent: #1475bd; --on-accent: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --fg: #e7e9ea; --dim: #8b98a5; --line: #2f3336; --field: #16181c; --accent: #4db2f5; --on-accent: #000; } }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; width: 680px; max-width: 100%; padding: 28px 20px 40px; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { display: grid; gap: 14px; }
+  h1 { margin: 0; font-size: 22px; }
+  h2 { margin: 8px 0 0; font-size: 15px; }
+  p { margin: 0; }
+  label { font-weight: 600; }
+  [hidden] { display: none !important; }
+  textarea, button { font: inherit; color: inherit; background: var(--field); border: 1px solid var(--line); border-radius: 8px; }
+  textarea { width: 100%; min-height: 110px; padding: 10px 12px; resize: vertical; }
+  button { padding: 7px 16px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #send { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  pre { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .hint { color: var(--dim); font-size: 13px; }
+  .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 8px; font-size: 13px; }
+  .notice button { flex: none; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+  #state { min-height: 1.5em; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Report a problem</h1>
+  <label for="words">What went wrong? <span class="hint" id="optional">(optional)</span></label>
+  <textarea id="words" aria-describedby="about"></textarea>
+  <p class="hint" id="about">What you did, and what happened instead.</p>
+  <div class="notice" id="private" hidden><span id="privateWhat"></span><button id="takeOut" type="button">Take out</button></div>
+  <h2 id="all"></h2>
+  <pre id="preview" tabindex="0" aria-labelledby="all"></pre>
+  <p class="hint">Not included: your bookmarks, searches, tags, post links or username, unless you write them above.</p>
+  <p id="nowhere" hidden>This version can't send reports yet. <strong>Copy</strong> puts it on your clipboard, so you can pass it on yourself.</p>
+  <div id="who" class="hint" hidden>
+    <p>The developer reads this to fix problems. It goes through our service at Cloudflare to a private list on GitHub.</p>
+    <!-- The only place that mentions AI. -->
+    <p>Cursor's AI tools help with reading and sorting reports.</p>
+    <p>The service uses your internet address only to stop floods of reports. It's kept in memory for up to an hour and never saved with the report. Reports are deleted within 90 days of being closed, and within a year in any case.</p>
+  </div>
+  <div class="buttons">
+    <button id="send" type="button" hidden>Send</button>
+    <button id="copy" type="button">Copy</button>
+    <button id="github" type="button" hidden>Open on GitHub</button>
+  </div>
+  <p id="state" role="status"></p>
+  <p class="hint" id="aboutGithub" hidden><strong>Open on GitHub</strong> is public and needs an account there. It hands GitHub the text at once, and you press Submit there to post it.</p>
+</main>
+<script src="shared/core.js"></script>
+<script src="shared/addresses.js"></script>
+<script src="shared/allowlist.js"></script>
+<script src="bookmarks/allowlist.js"></script>
+<script src="shared/report.js"></script>
+</body>
+</html>

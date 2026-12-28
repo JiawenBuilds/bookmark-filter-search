@@ -1,0 +1,181 @@
+/* The feed behind the grid stays where it is; its scrollbar's space is kept so nothing shifts. */
+[data-xkeep-grid] { overflow: hidden !important; scrollbar-gutter: stable; }
+
+/* X's newer design has its header at 20 and its menus at 50. Its older one has everything at 0, and menus at 1. */
+.pk-wall, .pk-edge { z-index: 29; }
+:is(.pk-wall, .pk-edge)[data-inside] { z-index: 1; }
+.pk-wall {
+  bottom: 0;
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  background: var(--x-bg-primary, var(--pk-bg));
+  color: var(--x-fg-primary, var(--pk-fg));
+}
+.pk-wall[data-theme="dark"] { --pk-bg: #000; }
+.pk-wall { --f-fg: var(--x-fg-primary, var(--pk-fg)); --f-line: var(--x-border-normal, var(--pk-line)); --f-hover: var(--x-hover-subtle, var(--pk-hover)); }
+.pk-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 45%), 1fr)); gap: 4px; padding: 4px; }
+.pk-tile { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 6px; background: var(--pk-hover); content-visibility: auto; }
+.pk-tile-open { position: absolute; inset: 0; color: inherit; text-decoration: none; cursor: zoom-in; }
+.pk-tile-open:focus-visible { outline: 3px solid rgb(29, 155, 240); outline-offset: -3px; border-radius: 6px; z-index: 1; }
+.pk-tile img, .pk-tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pk-tile video { opacity: 0; }
+.pk-tile video.pk-on { opacity: 1; }
+.pk-broken img { visibility: hidden; }
+.pk-words { border: 1px solid var(--x-border-normal, var(--pk-line)); box-sizing: border-box; }
+.pk-words p { margin: 0; padding: 14px; font-size: 15px; line-height: 20px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; overflow-wrap: anywhere; }
+/* As many whole lines as fit above the name. */
+.pk-words { container-type: inline-size; }
+@container (max-width: 201px) { .pk-words p { -webkit-line-clamp: 7; } }
+@container (max-width: 181px) { .pk-words p { -webkit-line-clamp: 6; } }
+@container (max-width: 161px) { .pk-words p { -webkit-line-clamp: 5; } }
+@container (max-width: 141px) { .pk-words p { -webkit-line-clamp: 4; } }
+.pk-words p { padding-bottom: 0; }
+
+.pk-by, .pk-badge { position: absolute; max-width: calc(100% - 60px); box-sizing: border-box; padding: 2px 7px; border-radius: 4px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 12px; font-weight: 600; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.pk-by { left: 42px; top: 9px; opacity: 0; transition: opacity .15s; }
+.pk-badge { left: 6px; bottom: 6px; }
+.pk-tile:hover .pk-by, .pk-tile:focus-within .pk-by, .pk-words .pk-by { opacity: 1; }
+.pk-words .pk-by { left: 6px; top: auto; bottom: 6px; background: none; color: var(--x-fg-secondary, var(--pk-dim)); }
+
+
+.pk-foot { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 16px 48px; color: var(--x-fg-secondary, var(--pk-dim)); font-size: 15px; }
+.pk-far { width: min(320px, 80%); height: 4px; overflow: hidden; border-radius: 2px; background: var(--x-border-normal, var(--pk-line)); }
+.pk-far i { display: block; height: 100%; background: rgb(29, 155, 240); transition: width .3s; }
+.pk-foot .pk-chip { user-select: none; touch-action: none; }
+.pk-foot p { margin: 0; max-width: 460px; text-align: center; line-height: 20px; }
+
+/* ---- viewer ---- */
+.pk-viewer { z-index: 2147482500; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; outline: none; background: rgba(0, 0, 0, .92); color: #fff; }
+.pk-stage { display: grid; min-height: 0; place-items: center; padding: 24px 72px 12px; }
+.pk-stage > * { max-width: 100%; max-height: 100%; min-height: 0; }
+.pk-stage video { width: 100%; height: 100%; object-fit: contain; outline: none; }
+.pk-stage img { object-fit: contain; }
+.pk-quote { max-width: 640px !important; margin: 0; overflow-y: auto; font-size: 22px; line-height: 30px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pk-dead { display: grid; justify-items: center; gap: 16px; font-size: 17px; line-height: 24px; text-align: center; }
+.pk-dead p { margin: 0; }
+.pk-info { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 60px; padding: 0 24px 12px; font-size: 14px; }
+.pk-info a { flex: none; color: #fff; font-weight: 600; text-decoration: none; }
+.pk-info a:hover { text-decoration: underline; }
+.pk-info span { flex: none; color: #c4c9cc; }
+.pk-info .pk-caption { flex: 0 1 auto; min-width: 0; max-width: 60ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-arrow, .pk-shut { all: unset; position: absolute; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; font-size: 22px; cursor: pointer; }
+.pk-arrow[hidden] { display: none; }
+.pk-arrow:hover, .pk-shut:hover { background: rgba(255, 255, 255, .25); }
+.pk-arrow:focus-visible, .pk-shut:focus-visible, .pk-info a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pk-arrow { top: calc(50% - 22px); }
+.pk-arrow-back { left: 14px; }
+.pk-arrow-next { right: 14px; }
+.pk-shut { top: 14px; right: 14px; }
+@media (prefers-reduced-motion: reduce) { .pk-by { transition: none; } }
+
+/* Stays in the corner while the tiles scroll past. */
+.pk-head { margin: 0; padding: 10px 56px 4px 12px; color: var(--x-fg-secondary, var(--pk-dim)); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.pk-topper { position: sticky; z-index: 2; bottom: 16px; height: 0; }
+.pk-wall[data-picking] .pk-topper { bottom: 84px; }
+.pk-topper button { all: unset; position: absolute; left: calc(50% - 20px); bottom: 0; /* clear of the tiles' own buttons */ box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(0, 0, 0, .8); box-shadow: 0 0 0 1px rgba(255, 255, 255, .18); color: #fff; font-size: 20px; cursor: pointer; }
+.pk-topper button:hover { background: rgb(29, 155, 240); }
+.pk-topper button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pk-head[hidden], .pk-topper[hidden] { display: none; }
+.pk-width { all: unset; position: sticky; z-index: 2; float: right; top: 10px; box-sizing: border-box; display: grid; place-items: center; width: 34px; height: 34px; margin: 10px 10px -44px 0; border-radius: 50%; background: rgba(0, 0, 0, .72); color: #fff; font-size: 18px; cursor: pointer; }
+.pk-width:hover { background: rgb(29, 155, 240); }
+.pk-width:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ---- text posts, side by side ---- */
+.pk-cards { display: flex; align-items: flex-start; }
+.pk-column { flex: 1 1 0; min-width: 0; }
+.pk-column + .pk-column { box-shadow: -1px 0 0 var(--x-border-normal, var(--pk-line)); }
+/* While dragging, posts out of view keep the size they had, so only those in view are worked out. */
+.pk-wall[data-dragging] .pk-card { content-visibility: auto; }
+.pk-card { contain: content; contain-intrinsic-size: auto 200px; box-sizing: border-box; padding: 12px 14px; overflow: hidden; border-bottom: 1px solid var(--x-border-normal, var(--pk-line)); overflow-wrap: anywhere; cursor: pointer; }
+.pk-card:hover { background: var(--x-hover-subtle, var(--pk-hover)); }
+.pk-card:focus-visible { outline: 2px solid rgb(29, 155, 240); outline-offset: -2px; }
+.pk-card > * { max-width: 100%; }
+.pk-card button { pointer-events: none; }
+
+/* ---- X's page with its middle column stretched ---- */
+[data-xkeep-still] { transition: none !important; }
+[data-xkeep-wide="shell"], [data-xkeep-wide="uncapped"], [data-xkeep-wide="main"] { max-width: none !important; }
+[data-xkeep-wide="shell"] { box-sizing: border-box !important; padding-inline: var(--xkeep-spare) !important; }
+[data-xkeep-wide="outer"] { grid-template-columns: var(--xkeep-side) minmax(0, 1fr) !important; }
+[data-xkeep-wide="inner"] { grid-template-columns: minmax(0, 1fr) var(--xkeep-side) !important; }
+[data-xkeep-wide="menu"] { flex: 0 0 calc(var(--xkeep-side) + var(--xkeep-spare)) !important; }
+[data-xkeep-wide="old-main"] { box-sizing: border-box !important; flex: 1 1 0 !important; min-width: 0 !important; align-items: stretch !important; padding-right: var(--xkeep-spare) !important; }
+[data-xkeep-wide="wrap"] { width: 100% !important; max-width: none !important; }
+[data-xkeep-wide="side"] { margin-inline: 30px 16px !important; }
+[data-xkeep-wide="column"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; max-width: none !important; }
+
+/* ---- the handle for dragging it ---- */
+.pk-edge { bottom: 0; display: grid; place-items: center; width: 14px; cursor: ew-resize; outline: none; touch-action: none; }
+.pk-edge[hidden], .pk-width[hidden] { display: none; }
+.pk-edge::before { content: ""; width: 4px; height: 56px; border-radius: 2px; background: var(--x-fg-secondary, var(--pk-dim)); opacity: .55; transition: height .15s, opacity .15s, background-color .15s; }
+.pk-edge:is(:hover, :focus-visible, [data-dragging])::before { height: 96px; background: rgb(29, 155, 240); opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .pk-edge::before { transition: none; } }
+
+.pk-plain { font-size: 15px; line-height: 20px; }
+.pk-plain p { margin: 0; white-space: pre-wrap; }
+.pk-plain p:first-child { margin-bottom: 4px; color: var(--x-fg-secondary, var(--pk-dim)); }
+.pk-plain strong { color: var(--x-fg-primary, var(--pk-fg)); }
+
+/* ---- picking several ---- */
+.pk-pick { all: unset; position: absolute; left: 6px; top: 6px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 20px; opacity: 0; cursor: pointer; transition: opacity .15s; }
+:is(.pk-tile, .pk-card):hover .pk-pick, .pk-pick:focus-visible, .pk-wall[data-picking] .pk-pick { opacity: 1; }
+/* Over X's "more" button, which does nothing in a copy of a post. */
+.pk-card .pk-pick { left: auto; right: 8px; top: 8px; pointer-events: auto; }
+.pk-wall[data-picking] .pk-words p { text-indent: 26px; }
+.pk-pick:hover { background: rgb(29, 155, 240); }
+.pk-pick:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pk-pick[aria-checked="true"] { background: rgb(29, 155, 240); }
+:is(.pk-tile, .pk-card):has(> .pk-pick[aria-checked="true"])::after { content: ""; position: absolute; inset: 0; border: 3px solid rgb(29, 155, 240); border-radius: 6px; pointer-events: none; }
+.pk-wall[data-picking] .pk-tile-open { cursor: pointer; }
+@media (hover: none) { .pk-pick { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) { .pk-pick { transition: none; } }
+
+/* ---- places for the other extension's buttons ---- */
+.pk-space { display: contents; }
+.pk-tile > .pk-space { position: absolute; right: 6px; bottom: 6px; display: block; }
+
+/* ---- copies, side by side ---- */
+.pk-tile[data-copies="even"] { outline: 2px solid rgb(29, 155, 240); outline-offset: 0; }
+.pk-tile[data-copies="odd"] { outline: 2px solid rgb(249, 145, 23); outline-offset: 0; }
+.pk-viewer-tag { all: unset; display: flex; align-items: center; gap: 6px; max-width: 260px; height: 36px; padding: 0 12px; border-radius: 9999px; background: rgba(255, 255, 255, .12); color: #fff; font-weight: 600; cursor: pointer; }
+.pk-viewer-tag:hover { background: rgba(255, 255, 255, .25); }
+.pk-viewer-tag:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pk-viewer-tag svg { flex: none; width: 16px; height: 16px; }
+.pk-viewer-tag span { overflow: hidden; color: inherit; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- zooming and playing in the viewer ---- */
+.pk-viewer { grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; }
+.pk-stage { overflow: hidden; }
+.pk-stage img { cursor: zoom-in; user-select: none; }
+.pk-stage[data-zoomed] > * { cursor: grab; touch-action: none; }
+.pk-stage { position: relative; }
+.pk-stage > .pk-still { position: absolute; max-width: none; max-height: none; object-fit: contain; pointer-events: none; }
+.pk-stage[data-dragging] > * { cursor: grabbing; }
+.pk-bar { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 2px 24px 0; }
+.pk-bar button, .pk-bar select { all: unset; box-sizing: border-box; display: grid; place-items: center; height: 34px; border-radius: 9999px; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+.pk-bar button { width: 34px; font-size: 20px; }
+.pk-bar select { padding: 0 10px; text-align: center; font-variant-numeric: tabular-nums; }
+.pk-bar select option { background: #16181c; color: #fff; }
+.pk-bar :is(button, select):hover { background: rgba(255, 255, 255, .18); }
+.pk-bar :is(button, select):focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.pk-bar button[aria-pressed="true"] { color: rgb(29, 155, 240); }
+.pk-bar button:disabled { opacity: .5; cursor: default; }
+
+/* ---- like, or bookmark ---- */
+.pk-tile-react { all: unset; position: absolute; right: 6px; bottom: 6px; box-sizing: border-box; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(0, 0, 0, .72); color: #fff; font-size: 20px; opacity: 0; cursor: pointer; transition: opacity .15s; }
+.pk-tile-react + .pk-tile-react { bottom: 48px; }
+.pk-tile:hover .pk-tile-react, .pk-tile:focus-within .pk-tile-react, .pk-tile-react[data-busy], .pk-tile-react[aria-expanded="true"] { opacity: 1; }
+.pk-tile-react:hover { background: rgb(40, 44, 48); }
+.pk-tile-react:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+:is(.pk-tile-react, .pk-viewer-react)[data-busy] { opacity: .5; }
+:is(.pk-tile-react, .pk-viewer-react)[data-kind="like"]:is([aria-pressed="true"], :hover) { color: rgb(249, 24, 128); }
+:is(.pk-tile-react, .pk-viewer-react)[data-kind="bookmark"]:is([aria-pressed="true"], :hover) { color: rgb(29, 155, 240); }
+/* Above what the other extension puts in that corner. */
+.pk-tile:has(> .pk-space) .pk-tile-react { bottom: 48px; }
+.pk-tile:has(> .pk-space) .pk-tile-react + .pk-tile-react { bottom: 90px; }
+@media (hover: none) { .pk-tile-react { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pk-tile-react { transition: none; } }

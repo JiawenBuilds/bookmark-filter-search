@@ -1,0 +1,105 @@
+/* Colours use X's own variables; the fallbacks cover its older design. */
+.pk-floating { --pk-bg: #fff; --pk-fg: #0f1419; --pk-dim: #536471; --pk-line: #00000026; --pk-hover: #0000000a; }
+.pk-floating[data-theme="dark"] { --pk-bg: #141414; --pk-fg: #fff; --pk-dim: #999; --pk-line: #ffffff26; --pk-hover: #ffffff14; }
+
+.pk-floating {
+  position: fixed;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  font-family: TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* ---- menu ---- */
+.pk-menu {
+  min-width: 200px;
+  max-width: 300px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 4px;
+  border: .5px solid var(--x-border-normal, var(--pk-line));
+  border-radius: calc(16px * var(--x-radius-m, 1));
+  background: var(--x-bg-modal, var(--pk-bg));
+  color: var(--x-fg-primary, var(--pk-fg));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+  animation: pk-pop .2s cubic-bezier(.22, 1, .36, 1);
+}
+.pk-row {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: calc(16px * var(--x-radius-m, 1));
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  cursor: pointer;
+  transition: background-color .1s ease-out;
+}
+.pk-row:hover, .pk-row:focus-visible { background: var(--x-hover-subtle, var(--pk-hover)); }
+.pk-row svg { flex: none; width: 20px; height: 20px; }
+.pk-label { flex: 1; }
+
+/* ---- toast ---- */
+.pk-toast {
+  left: 50%;
+  bottom: 24px;
+  translate: -50% 0;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border-radius: calc(16px * var(--x-radius-m, 1));
+  background: var(--x-toast-bg, #222222e6);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  box-shadow: var(--x-shadow-toast, 0 8px 32px #00000059);
+  font-size: 15px;
+  line-height: 20px;
+  animation: pk-rise .25s cubic-bezier(.22, 1, .36, 1);
+}
+
+@keyframes pk-pop { from { opacity: 0; scale: .96; translate: 0 -4px; } }
+@keyframes pk-rise { from { opacity: 0; translate: -50% 12px; } }
+@media (prefers-reduced-motion: reduce) {
+  .pk-floating { animation: none; }
+}
+
+/* ---- a message with a button ---- */
+.pk-toast.pk-acts { display: flex; align-items: center; gap: 16px; pointer-events: auto; }
+.pk-acts button { all: unset; flex: none; padding: 6px 14px; border-radius: 999px; background: #fff; color: #0f1419; font-size: 14px; font-weight: 600; cursor: pointer; }
+.pk-acts button:hover { background: #d7dbdc; }
+.pk-acts button:focus-visible { outline: 2px solid rgb(29, 155, 240); outline-offset: 2px; }
+
+/* ---- small buttons ---- */
+.pk-chip {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  max-width: 220px;
+  padding: 0 14px;
+  border: 1px solid var(--f-line, #80808040);
+  border-radius: 9999px;
+  color: var(--f-fg, CanvasText);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 30px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .15s ease-out;
+}
+.pk-chip:hover { background: var(--f-hover, #80808024); }
+.pk-chip:focus-visible { outline: 2px solid var(--x-ring, currentColor); outline-offset: 2px; }
+
+/* ---- several posts selected ---- */
+.pk-chosen { --f-fg: var(--x-fg-primary, var(--pk-fg)); --f-bg: var(--x-bg-modal, var(--pk-bg)); --f-line: var(--x-border-normal, var(--pk-line)); --f-hover: var(--x-hover-subtle, var(--pk-hover)); z-index: 2147482100; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--f-line); border-radius: 16px; background: var(--f-bg); color: var(--f-fg); font-size: 14px; line-height: 18px; }
+.pk-chosen strong { font-size: 16px; line-height: 20px; }
+.pk-chosen p { margin: 0; color: var(--x-fg-secondary, var(--pk-dim)); }
+.pk-chosen .pk-chip { justify-content: center; max-width: none; }
+.pk-chosen[data-low] { flex-flow: row wrap; align-items: center; box-shadow: 0 4px 20px rgba(0, 0, 0, .35); }

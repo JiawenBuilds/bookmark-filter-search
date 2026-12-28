@@ -1,0 +1,145 @@
+[data-xkeep-covered] { display: none !important; }
+[data-xkeep-settling] main [role="tablist"] { pointer-events: none !important; }
+[data-xkeep-text] { font-size: 0 !important; }
+[data-xkeep-text]::after { content: attr(data-xkeep-text); font-size: 20px; }
+[data-xkeep-filtering] [data-xkeep] > :not(.pk-pause) { display: none !important; }
+/* A tall blank row keeps X from loading more until you ask. */
+[data-xkeep-filtering] [data-xkeep="hold"]:not(:has(> .pk-pause))::after { content: ""; display: block; height: 100vh; }
+
+/* Behind the grid: a post that's in it already, or that doesn't belong there. */
+[data-xkeep-filtering] [data-xkeep="past"]::after { content: ""; display: block; height: 320px; }
+
+/* X's own colours where it has them; the rest covers its older design. */
+.pk-filter { --f-fg: var(--x-fg-primary, #0f1419); --f-dim: var(--x-fg-secondary, #536471); --f-bg: var(--x-bg-modal, #fff); --f-line: var(--x-border-normal, #00000026); --f-hover: var(--x-hover-subtle, #0000000a); }
+.pk-filter[data-theme="dark"] { --f-fg: var(--x-fg-primary, #e7e9ea); --f-dim: var(--x-fg-secondary, #71767b); --f-bg: var(--x-bg-modal, #000); --f-line: var(--x-border-normal, #ffffff33); --f-hover: var(--x-hover-subtle, #ffffff14); }
+
+.pk-filter {
+  position: relative;
+  border-bottom: .5px solid var(--f-line);
+  font-family: TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+.pk-filter [hidden] { display: none !important; }
+.pk-main, .pk-types, .pk-saved, .pk-buttons { display: flex; align-items: center; gap: 8px; }
+.pk-main { padding: 8px 16px; }
+.pk-types { flex: none; }
+/* Everything here but the search box keeps its size and place, whether or not the Select button is
+   there. The box gives up just what that button takes: 32px, and the 8px beside it. */
+.pk-buttons { flex: none; margin-inline-start: auto; }
+.pk-count:not(:empty) + .pk-buttons { margin-inline-start: 0; }
+.pk-main .pk-types { flex: 0 1 auto; min-width: 0; margin: -4px; padding: 4px; overflow-x: auto; scrollbar-width: none; }
+.pk-filter[data-tight] .pk-main { padding-inline: 8px; }
+.pk-filter[data-tight] .pk-main, .pk-filter[data-tight] .pk-main .pk-types { gap: 4px; }
+.pk-filter[data-tight] .pk-main .pk-types .pk-chip { padding-inline: 8px; }
+.pk-saved { padding: 0 16px 8px; overflow-x: auto; scrollbar-width: none; }
+
+.pk-clear:focus-visible { outline: 2px solid var(--x-ring, currentColor); outline-offset: 2px; }
+.pk-save { border-color: transparent; background: rgba(29, 155, 240, .12); color: var(--x-fg-brand, rgb(29, 155, 240)); }
+.pk-save:hover { background: rgba(29, 155, 240, .2); }
+
+.pk-search {
+  display: flex;
+  flex: 1 0 130px;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 32px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--f-line);
+  border-radius: 9999px;
+  color: var(--f-dim);
+}
+.pk-main:has(.pk-select:not([hidden])) .pk-search { flex-basis: 90px; }
+.pk-search:focus-within { border-color: var(--x-fg-brand, rgb(29, 155, 240)); color: var(--x-fg-brand, rgb(29, 155, 240)); }
+.pk-search svg { flex: none; width: 16px; height: 16px; }
+.pk-search input, .pk-name { all: unset; box-sizing: border-box; min-width: 0; color: var(--f-fg); font-size: 14px; line-height: 20px; cursor: text; }
+.pk-search input { flex: 1; }
+.pk-search input::placeholder { color: var(--f-dim); }
+.pk-clear { all: unset; flex: none; width: 20px; height: 20px; border-radius: 50%; color: var(--f-dim); font-size: 18px; line-height: 19px; text-align: center; cursor: pointer; }
+.pk-clear:hover { background: var(--f-hover); color: var(--f-fg); }
+.pk-name { width: 240px; height: 32px; padding: 0 14px; border: 1px solid var(--x-fg-brand, rgb(29, 155, 240)); border-radius: 9999px; }
+
+.pk-count { margin-inline-start: auto; color: var(--f-dim); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pk-count:empty { display: none; }
+.pk-pause { display: flex; flex-direction: column; align-items: center; gap: 12px; box-sizing: border-box; height: 100vh; padding-top: 48px; color: var(--x-fg-secondary, #71767b); font-size: 15px; }
+.pk-pause .pk-chip { color: inherit; }
+.pk-pause p { margin: 0; }
+
+/* ---- dates and language ---- */
+.pk-more { width: 32px; padding: 0; justify-content: center; }
+.pk-more svg { width: 18px; height: 18px; opacity: 1; }
+.pk-more[aria-expanded="true"] { background: var(--f-hover); }
+.pk-extra { max-width: 300px; background: rgba(29, 155, 240, .12); border-color: transparent; color: var(--x-fg-brand, rgb(29, 155, 240)); }
+.pk-panel {
+  --f-fg: var(--x-fg-primary, var(--pk-fg)); --f-dim: var(--x-fg-secondary, var(--pk-dim)); --f-bg: var(--x-bg-modal, var(--pk-bg)); --f-line: var(--x-border-normal, var(--pk-line)); --f-hover: var(--x-hover-subtle, var(--pk-hover));
+  display: grid;
+  gap: 12px;
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+  padding: 16px;
+  border: .5px solid var(--f-line);
+  border-radius: calc(16px * var(--x-radius-m, 1));
+  background: var(--f-bg);
+  color: var(--f-fg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+  font-size: 14px;
+  color-scheme: light;
+}
+.pk-panel[data-theme="dark"] { color-scheme: dark; }
+.pk-panel .pk-types { flex-wrap: wrap; }
+.pk-title { margin: 0; font-weight: 700; }
+.pk-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pk-videos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pk-dates label { display: grid; gap: 4px; color: var(--f-dim); font-size: 13px; }
+.pk-panel label.pk-title { display: grid; gap: 8px; }
+.pk-panel input, .pk-panel select { box-sizing: border-box; width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--f-line); border-radius: 8px; background: transparent; color: var(--f-fg); font: inherit; font-size: 14px; font-weight: 400; }
+.pk-panel option { background: var(--f-bg); color: var(--f-fg); }
+.pk-panel :is(input, select):focus-visible { outline: 2px solid var(--x-ring, rgb(29, 155, 240)); outline-offset: 1px; }
+
+/* ---- the selected saved search, with its remove button ---- */
+.pk-pair { display: flex; flex: none; border-radius: 9999px; background: var(--f-fg); color: var(--f-bg); }
+.pk-pair .pk-chip { padding-inline-end: 6px; }
+.pk-remove { all: unset; box-sizing: border-box; width: 30px; height: 32px; border-radius: 0 9999px 9999px 0; font-size: 18px; line-height: 30px; text-align: center; opacity: .7; cursor: pointer; }
+.pk-remove:hover { opacity: 1; background: color-mix(in srgb, currentColor 15%, transparent); }
+.pk-remove:focus-visible { outline: 2px solid var(--x-ring, rgb(29, 155, 240)); outline-offset: 1px; opacity: 1; }
+
+.pk-checks { display: grid; gap: 10px; }
+.pk-panel .pk-check { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.pk-panel .pk-check input { width: 18px; height: 18px; margin: 0; accent-color: rgb(29, 155, 240); }
+/* The question before anything is remembered. */
+.pk-ask { display: grid; gap: 8px; margin: 0; color: var(--f-fg); font-size: 14px; line-height: 20px; }
+.pk-ask p { margin: 0; }
+.pk-filter .pk-ask { margin: 0 16px 10px; padding: 12px 14px; border: 1px solid var(--x-fg-brand, rgb(29, 155, 240)); border-radius: 12px; }
+.pk-ask .pk-types { flex-wrap: wrap; }
+.pk-panel:has(> .pk-ask) { width: 360px; }
+.pk-yes, .pk-yes:hover { border-color: transparent; background: var(--f-fg); color: var(--f-bg); }
+.pk-hidden { opacity: .75; font-weight: 400; }
+.pk-hidden:empty { display: none; }
+.pk-limit { margin: 0; padding: 0 16px 10px; color: var(--f-fg); font-size: 14px; line-height: 20px; }
+.pk-tip-line { max-width: 410px; margin: 0; color: var(--f-dim); font-size: 13px; line-height: 18px; }
+.pk-tip-line a { color: var(--x-fg-brand, rgb(29, 155, 240)); }
+/* Older design: X centres what's left in the row, which is only its Back button. */
+[data-testid="primaryColumn"] div:has(> [data-xkeep-covered]) { justify-content: flex-start !important; }
+
+/* ---- tags and accounts ---- */
+.pk-chip small { flex: none; opacity: .6; font-size: 12px; font-weight: 400; }
+.pk-panel { max-width: min(460px, calc(100vw - 16px)); }
+.pk-tagging { width: 300px; z-index: 2147483100; }
+.pk-newtag { display: flex; gap: 8px; }
+.pk-newtag input { flex: 1; min-width: 0; }
+.pk-newtag .pk-chip { height: 36px; }
+.pk-chip[aria-pressed="mixed"] { background: color-mix(in srgb, var(--f-fg) 25%, transparent); }
+
+/* ---- how far down your list you are ---- */
+.pk-older { --f-fg: var(--x-fg-primary, var(--pk-fg)); --f-line: var(--x-border-normal, var(--pk-line)); --f-hover: var(--x-hover-subtle, var(--pk-hover)); z-index: 2147482000; bottom: 16px; box-sizing: border-box; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 16px; overflow: hidden; padding: 14px 16px 16px; border: 1px solid var(--x-border-normal, var(--pk-line)); border-radius: 16px; background: var(--x-bg-modal, var(--pk-bg)); color: var(--x-fg-primary, var(--pk-fg)); box-shadow: 0 6px 24px rgba(0, 0, 0, .4); font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.pk-older p { margin: 0; font-weight: 600; }
+.pk-older small { color: var(--x-fg-secondary, var(--pk-dim)); font-size: 13px; }
+.pk-older > span { position: absolute; inset: auto 0 0; height: 3px; background: var(--pk-hover); }
+.pk-older i { display: block; width: 0; height: 100%; background: rgb(29, 155, 240); transition: width .3s; }
+
+/* A profile too short to scroll its tabs to the top gets room to do so, while the grid is open. */
+[data-xkeep-room] main { padding-bottom: var(--xkeep-room) !important; }
+/* X's older design gives its tabs a row of their own, which now holds the bar as well. */
+[data-xkeep-holder] { display: block !important; height: auto !important; }
+[data-xkeep-stick] { position: sticky !important; top: var(--xkeep-stick) !important; z-index: 2 !important; background: var(--xkeep-back); }
+.pk-tagging[data-busy] { opacity: .6; pointer-events: none; }

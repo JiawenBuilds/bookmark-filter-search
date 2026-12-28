@@ -1,0 +1,13 @@
+/* What the bookmarks side adds to the shared pieces in ui.css. */
+
+/* ---- small buttons ---- */
+.pk-chip[hidden] { display: none; }
+.pk-chip span { overflow: hidden; text-overflow: ellipsis; }
+.pk-chip svg { flex: none; width: 14px; height: 14px; opacity: .7; }
+.pk-chip[aria-pressed="true"] { border-color: transparent; background: var(--f-fg); color: var(--f-bg); }
+
+/* ---- several posts selected ---- */
+.pk-chosen-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.pk-chosen-row .pk-chip { flex: 1 0 auto; }
+.pk-chosen-row .pk-bare { flex: 1 0 34px; padding: 0; }
+.pk-chosen .pk-bare svg { width: 18px; height: 18px; opacity: 1; }

@@ -1,0 +1,18 @@
+/* Our buttons in the row under a post. Most of how they look comes from X's own, see slots.js. */
+.pk-button.pk-active { color: var(--x-fg-brand, rgb(29, 155, 240)) !important; }
+
+/* X's older design sets hover from script, which a copy doesn't inherit. */
+.pk-old { display: flex; align-items: center; margin-inline-end: 8px; }
+.pk-old svg { color: inherit !important; }
+/* It also fills in every icon, where these are drawn as lines. */
+.pk-button svg { fill: none !important; }
+/* In the empty space under the profile picture, so X's own buttons all stay where they are. */
+:has(> .pk-does-select) { position: relative; }
+.pk-does-select { position: absolute; top: 50%; left: -20px; margin: 0; translate: -50% -50%; }
+.pk-old.pk-does-select { left: -28px; margin: 0; }
+.pk-does-select svg rect { fill: var(--pk-page); }
+.pk-old .pk-button { position: relative; color: rgb(113, 118, 123); }
+.pk-old .pk-button > div { color: inherit !important; }
+.pk-old .pk-button::before { content: ""; position: absolute; inset: 50% auto auto 50%; width: 34.75px; height: 34.75px; translate: -50% -50%; border-radius: 50%; transition: background-color .2s; }
+.pk-old .pk-button:hover { color: rgb(29, 155, 240); }
+.pk-old .pk-button:hover::before { background-color: rgba(29, 155, 240, .1); }

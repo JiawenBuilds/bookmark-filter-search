@@ -1,0 +1,75 @@
+{
+  "manifest_version": 3,
+  "name": "Bookmark Filter & Search",
+  "version": "1.1.1",
+  "description": "Search, filter and tag your bookmarks, or browse them as a wall of pictures. Works with X. Not made by or connected to X.",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "storage",
+    "unlimitedStorage"
+  ],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://x.com/*"
+      ],
+      "js": [
+        "src/shared/reader.js",
+        "src/bookmarks/list.js",
+        "src/shared/page.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://x.com/*"
+      ],
+      "js": [
+        "src/shared/core.js",
+        "src/shared/ui.js",
+        "src/shared/beside.js",
+        "src/shared/allowlist.js",
+        "src/shared/look.js",
+        "src/shared/posts.js",
+        "src/shared/picks.js",
+        "src/shared/slots.js",
+        "src/shared/select.js",
+        "src/bookmarks/allowlist.js",
+        "src/bookmarks/ui.js",
+        "src/bookmarks/posts.js",
+        "src/bookmarks/picks.js",
+        "src/bookmarks/search.js",
+        "src/bookmarks/stage.js",
+        "src/bookmarks/lists.js",
+        "src/bookmarks/grid.js",
+        "src/bookmarks/filter.js"
+      ],
+      "css": [
+        "src/shared/ui.css",
+        "src/shared/slots.css",
+        "src/bookmarks/ui.css",
+        "src/bookmarks/filter.css",
+        "src/bookmarks/grid.css"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_title": "Bookmark Filter & Search settings",
+    "default_popup": "src/settings.html"
+  },
+  "options_ui": {
+    "page": "src/settings.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
+}
