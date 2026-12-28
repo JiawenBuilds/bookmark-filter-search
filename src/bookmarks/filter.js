@@ -1378,6 +1378,8 @@
     let list = null;
     let lastMatch = -1;
     const kinds = new Map(); // postId -> kinds
+    const lookedAt = new Map(); // postId -> when it was first checked
+    let mediaTimer;
     const order = new Map(); // postId -> position in the list
 
     const findList = () => {
@@ -1532,9 +1534,11 @@
       let done = 0; // and ones left out for being saved
       const fitting = new Set(); // rows with something to show
       for (const { row, id, node } of rows.flatMap(({ row, posts }) => posts.map((post) => ({ row, ...post })))) {
-        const found = choice === "all" ? null : kinds.get(id) ?? kindsOf(id, node);
-        if (found) kinds.set(id, found);
-        else if (choice !== "all") unfinished = true;
+        // Ask again: a post can be taken for text before its media is known, and that must not stick.
+        const fresh = choice === "all" ? null : kindsOf(id, node);
+        if (fresh) kinds.set(id, fresh);
+        const found = fresh ?? (choice === "all" ? null : kinds.get(id) ?? null);
+        if (!found && choice !== "all") unfinished = true;
         const position = order.get(id);
         if (canNote() && !notes.ids.has(id)) note(id, position, node);
         const fits = choice === "all" || found?.includes(choice);
@@ -1573,6 +1577,25 @@
       drawHidden();
       const blank = !stale && rows.length > 0 && shown === 0;
       if (page === "bookmarks" && !useScroll) explain(blank, quoting, done);
+
+      // A post can be published before its media is filled in, and nothing else on the page changes
+      // when that happens. Look again for a few seconds, while the row can still be on screen.
+      if (choice !== "all") {
+        let waiting = false;
+        const now = Date.now();
+        for (const { id } of rows) {
+          const post = globalThis.XKeepPosts.known(id);
+          if (!post || post.kinds.length || post.items.length) continue;
+          const since = lookedAt.get(id) ?? now;
+          lookedAt.set(id, since);
+          if (now - since < 4000) waiting = true;
+        }
+        if (waiting) {
+          unfinished = true;
+          clearTimeout(mediaTimer);
+          mediaTimer = setTimeout(() => busy() && apply(), 350);
+        }
+      }
 
       // Where X did the finding, a tally would only confuse.
       if (choice === "all" || (page === "bookmarks" && !useScroll)) return;
@@ -2435,6 +2458,24 @@
     }
 
     document.addEventListener("visibilitychange", () => document.hidden || !busy() || apply());
+    // Media can arrive after the row was first filtered, with nothing else on the page changing.
+    // Asking again is what looks a post up, so an empty answer must not start another pass.
+    let postsApply = false;
+    document.addEventListener("xkeep:posts", (event) => {
+      if (!busy() || postsApply) return;
+      let found = false;
+      try {
+        found = Object.values(JSON.parse(event.detail)).some((post) => post?.kinds?.length || post?.items?.length);
+      } catch {
+        return;
+      }
+      if (!found) return;
+      postsApply = true;
+      queueMicrotask(() => {
+        postsApply = false;
+        if (busy()) apply();
+      });
+    });
 
     return {
       browse: startBrowsing,
