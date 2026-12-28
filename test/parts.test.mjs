@@ -287,3 +287,22 @@ test("by itself, it has a Select button for every post in a list, and only for m
   scan();
   assert.deepEqual(wanted(), [null, null, null], "never two under one profile picture");
 });
+
+// ---------- bookmarks/posts.js ----------
+
+test("a post whose media arrives late is not kept as text", () => {
+  const document = new EventTarget();
+  let ready = false;
+  document.addEventListener("xkeep:need", ({ detail }) => {
+    const id = String(detail).split(" ")[0];
+    const post = ready
+      ? { items: [{ kind: "gif", key: "g", thumb: "https://pbs.twimg.com/media/g.jpg", seconds: 0, variants: [{ url: "https://video.twimg.com/tweet_video/g.mp4", bitrate: 0, width: 0, height: 0 }] }], quoted: null, kinds: ["gif"] }
+      : { items: [], quoted: null, kinds: [] };
+    document.dispatchEvent(new CustomEvent("xkeep:posts", { detail: JSON.stringify({ [id]: post }) }));
+  });
+  const row = { querySelector: () => null, querySelectorAll: () => [] };
+  const { XKeepPosts } = run(["shared/posts.js", "bookmarks/posts.js"], { document, CustomEvent });
+  assert.deepEqual(XKeepPosts.kindsOf("3", row), ["text"], "nothing on screen yet, so it looks like text");
+  ready = true;
+  assert.deepEqual(XKeepPosts.kindsOf("3", row), ["gif"], "the later answer is used");
+});
