@@ -29,11 +29,12 @@ function grid({ count = 20, cards = false } = {}) {
     const one = (selector) => {
       const [, not] = selector.match(/:not\((.+)\)/) ?? [];
       if (not && one(not)) return false;
-      const [, name, cls, attribute, value] = selector.replace(/:not\(.+\)/, "").match(/^([a-z]*)(?:\.([\w-]+))?(?:\[(\w+)(?:=['"]?([\w-]+)['"]?)?\])?$/) ?? [];
+      if (selector.startsWith("#")) return self.id === selector.slice(1);
+      const [, name, cls, attribute, partly, value] = selector.replace(/:not\(.+\)/, "").match(/^([a-z]*)(?:\.([\w-]+))?(?:\[([\w-]+)(?:(\*?)=['"]?([\w-]+)['"]?)?\])?$/) ?? [];
       if (name === undefined) return false;
       if ((name && name !== tag) || (cls && !classes().includes(cls)) || (!name && !cls && !attribute)) return false;
       const has = attribute && (attribute === "href" ? self.href : self.attributes[attribute]);
-      return !attribute || (has !== undefined && (value === undefined || has === value));
+      return !attribute || (has !== undefined && (value === undefined || (partly ? has.includes(value) : has === value)));
     };
     const all = () => self.children.flatMap((child) => [child, ...child.all()]);
     const self = {
@@ -71,7 +72,7 @@ function grid({ count = 20, cards = false } = {}) {
     refresh() {}, place() {}, end() {}, forget() {} };
   let asks = 0;
   const { XKeepGrid } = run("bookmarks/grid.js", {
-    document, window, chrome: { storage: { local: storage() } }, CSS: { registerProperty() {} }, getComputedStyle: () => ({}),
+    document, window, chrome: { storage: { local: storage() } }, CSS: { registerProperty() {} }, getComputedStyle: (at) => ({ cursor: at?.cursor }),
     ResizeObserver: class { observe() {} disconnect() {} }, getSelection: () => "", performance: { now: () => now },
     addEventListener: listen, removeEventListener: unlisten,
     requestAnimationFrame: (fn) => (frames.set(++nextId, fn), nextId), cancelAnimationFrame: (id) => frames.delete(id),
@@ -87,7 +88,9 @@ function grid({ count = 20, cards = false } = {}) {
   const wall = XKeepGrid({ onHungry() {}, onAsk: () => asks++, onPick() {}, onTag: async () => [], onMenu() {}, reaction: () => [], actions: () => [],
     onPlace() {}, similar: () => null, removing: () => null, isText: () => cards, looks: () => false });
   const bar = node("div");
-  body.append(bar);
+  const page = node("div"); // X's page
+  page.append(bar);
+  body.append(page);
   wall.open(bar);
   const area = body.querySelector(".pk-wall");
   let made = 0;
@@ -106,23 +109,24 @@ function grid({ count = 20, cards = false } = {}) {
   const BIT = [1, 4, 2];
   const at = (y, button, extra) => ({ clientY: y, button, ...extra });
   const api = {
-    wall, area, send, more, opened, picks, document, window, node,
+    wall, area, bar, page, send, more, opened, picks, document, window, node,
+    get gap() { return area.querySelector(".pk-tiles, .pk-cards"); },
     get asks() { return asks; },
     get top() { return area.scrollTop; },
     get on() { return Boolean(body.querySelector(".pk-autoscroll")); },
     get tile() { return area.querySelector(".pk-tile-open") ?? area.querySelector(".pk-card"); },
     get listening() { return [...heard.values()].flat().length; },
-    press: (button = 1, y = 300, target = api.tile, extra = {}) => {
+    press: (button = 1, y = 300, target = api.gap, extra = {}) => {
       const first = send("pointerdown", target, at(y, button, { buttons: BIT[button], ...extra }));
       if (!first.prevented) return send("mousedown", target, at(y, button, { buttons: BIT[button], ...extra }));
       return first;
     },
-    release: (button = 1, y = 300, target = api.tile) => {
+    release: (button = 1, y = 300, target = api.gap) => {
       send("pointerup", target, at(y, button));
       send("mouseup", target, at(y, button));
       return send(button ? "auxclick" : "click", target, at(y, button));
     },
-    click: (button = 1, y = 300, target = api.tile, extra = {}) => (api.press(button, y, target, extra), api.release(button, y, target)),
+    click: (button = 1, y = 300, target = api.gap, extra = {}) => (api.press(button, y, target, extra), api.release(button, y, target)),
     move: (y, buttons = 0, extra = {}) => send("pointermove", area, { clientY: y, buttons, ...extra }),
     wait(ms) {
       for (let gone = 0; gone < ms; gone += 16) {
@@ -136,16 +140,30 @@ function grid({ count = 20, cards = false } = {}) {
   return api;
 }
 
-test("a middle click on a tile keeps the grid scrolling, faster the further away the mouse is", () => {
+test("a middle click on a tile opens the post, as on any link", () => {
   const g = grid();
-  assert.ok(g.click().prevented, "the post isn't opened in another tab");
+  const within = g.node("p");
+  g.tile.append(within);
+  for (const target of [g.tile, within, g.area.querySelector(".pk-pick"), g.area.querySelector(".pk-tile")]) {
+    assert.equal(g.press(1, 300, target).prevented, false);
+    assert.equal(g.on, false);
+    const done = g.release(1, 300, target);
+    assert.deepEqual([done.prevented, done.stopped], [false, false], "Chrome is left to open the link");
+  }
+  assert.equal(g.tile.target, "_blank");
+  assert.match(g.tile.href, /\/nasa\/status\/\d+$/);
+});
+
+test("a middle click between tiles keeps the grid scrolling, faster the further away the mouse is", () => {
+  const g = grid();
+  assert.ok(g.click().prevented, "Chrome's own scrolling doesn't start");
   assert.ok(g.on);
   g.move(310);
   assert.equal(g.moved(), 0, "close by, it stays put");
   g.move(350);
   const slow = g.moved();
   assert.ok(slow > 0);
-  assert.equal(g.area.dataset.rolling, "down");
+  assert.equal(g.document.documentElement.attributes["data-xkeep-rolling"], "down");
   g.move(420);
   assert.ok(g.moved() > slow * 2);
   g.move(200);
@@ -184,6 +202,7 @@ test("the click that ends it opens nothing and presses nothing", () => {
     } else assert.ok(g.click(button, 350, target).prevented, `button ${button}`);
     assert.equal(g.on, false, "another middle click doesn't start it again");
     assert.equal(g.wall.showing(), null, "the large view stays shut");
+    assert.equal(g.click(1, 350, target).prevented, false, "the next middle click opens the post again");
     g.click(0, 350, target); // straight after
     assert.ok(g.wall.showing(), "the next click works as ever");
   }
@@ -277,15 +296,79 @@ test("with everything there and nothing to scroll, it doesn't start", () => {
   assert.equal(g.on, false);
 });
 
-test("where it doesn't get in the way, the middle button still opens links", () => {
+test("it starts from other empty spaces of the grid, the filter bar and the page beside it", () => {
+  const g = grid();
+  const row = g.node("div", { className: "pk-main" });
+  const side = g.node("div");
+  g.bar.append(row);
+  g.page.append(side);
+  const starts = (target, at = {}) => {
+    g.click(1, at.y ?? 300, target, at);
+    const { on } = g;
+    if (on) assert.ok(g.area.contains(g.document.activeElement), "keys go to the grid");
+    g.send("keydown", g.area, { key: "Escape" });
+    g.wait(200);
+    return on;
+  };
+  g.document.activeElement = row;
+  for (const target of [g.area, g.area.querySelector(".pk-foot"), g.area.querySelector(".pk-head"), g.bar, row]) assert.ok(starts(target));
+  assert.ok(starts(side, { clientX: 100 }));
+  assert.ok(starts(g.document.body, { clientX: 1000 }));
+  // X's sidebars, from top to bottom.
+  const nav = g.node("header");
+  const navInside = g.node("nav");
+  const aside = g.node("aside");
+  nav.attributes = { role: "banner" };
+  aside.attributes = { "data-testid": "sidebarColumn" };
+  nav.append(navInside);
+  g.page.append(nav, aside);
+  g.area.getBoundingClientRect = () => ({ left: 300, top: 150, right: 900, bottom: 1000, width: 600, height: 850 });
+  g.bar.getBoundingClientRect = () => ({ left: 300, top: 100, right: 900, bottom: 150, width: 600, height: 50 });
+  assert.ok(starts(navInside, { clientX: 200, y: 50 }), "the left sidebar, also higher up than the bar");
+  assert.ok(starts(nav, { clientX: 100, y: 900 }), "below its menu");
+  assert.ok(starts(aside, { clientX: 1000 }), "the right sidebar");
+  g.page.attributes = { tabindex: "0" };
+  assert.ok(starts(aside, { clientX: 1000 }), "whatever the whole page is marked with");
+  g.page.attributes = {};
+  g.wall.close();
+  assert.equal(g.click(1, 300, aside, { clientX: 1000 }).prevented, false, "only while the grid is open");
+  assert.equal(g.on, false);
+  assert.equal(starts(side, { clientX: 500 }), false, "not from above or behind the grid");
+});
+
+test("controls in the filter bar and on the page keep the middle button to themselves", () => {
+  const g = grid();
+  const made = (into, tag, props, attributes = {}) => {
+    const each = g.node(tag, props);
+    each.attributes = attributes;
+    into.append(each);
+    return each;
+  };
+  const inMenu = made(made(g.page, "div", {}, { role: "menu" }), "div");
+  const cases = [
+    [made(g.bar, "button"), 500], [made(g.bar, "div", { className: "pk-search" }), 500], [made(g.bar, "input"), 500],
+    [made(g.page, "button"), 100], [made(g.page, "input"), 1000],
+    [made(g.page, "a", { href: "/compose/post" }), 100], [made(g.page, "div", {}, { role: "link", tabindex: "0" }), 1000], [made(g.page, "div", {}, { role: "button" }), 100], [inMenu, 100],
+    [made(g.page, "div", { id: "layers" }), 100], [made(g.page, "div", {}, { "data-testid": "GrokDrawer" }), 100],
+    [made(g.page, "div", { cursor: "pointer" }), 100], [made(g.document.body, "div", { className: "pk-floating pk-chosen" }), 100],
+    [made(g.document.body, "div"), 100],
+  ];
+  for (const [target, clientX] of cases) {
+    assert.equal(g.click(1, 300, target, { clientX }).prevented, false);
+    assert.equal(g.on, false);
+  }
+});
+
+test("with a key held or on X's own links, the middle button does what it always does", () => {
   const g = grid();
   for (const key of ["ctrlKey", "metaKey", "shiftKey"]) {
     assert.equal(g.click(1, 300, g.tile, { [key]: true }).prevented, false, key);
+    assert.equal(g.click(1, 300, g.gap, { [key]: true }).prevented, false, key);
     assert.equal(g.on, false);
   }
   const outside = g.node("a", { href: "/home" });
-  g.document.body.append(outside);
-  assert.equal(g.click(1, 300, outside).prevented, false, "X's own links");
+  g.page.append(outside);
+  assert.equal(g.click(1, 300, outside, { clientX: 100 }).prevented, false, "X's own links");
   assert.equal(g.on, false);
 
   const cards = grid({ cards: true });
@@ -293,15 +376,22 @@ test("where it doesn't get in the way, the middle button still opens links", () 
   cards.tile.append(link);
   assert.equal(cards.click(1, 300, link).prevented, false, "a link inside a text post");
   assert.equal(cards.on, false);
-  cards.click();
-  assert.ok(cards.on, "the rest of a text post scrolls");
-  assert.ok(cards.click(0).prevented);
   assert.deepEqual(cards.opened, []);
+  assert.ok(cards.press(1, 300, cards.tile).prevented, "Chrome's own scrolling doesn't start on a text post");
+  assert.equal(cards.on, false);
+  cards.release(1, 300, cards.tile);
+  assert.equal(cards.opened.length, 1, "the rest of a text post opens the post");
+  for (const button of [0, 1]) {
+    cards.click();
+    assert.ok(cards.on, "beside the text posts, it scrolls");
+    assert.ok(cards.click(button, 300, cards.tile).prevented);
+    assert.equal(cards.opened.length, 1);
+  }
 });
 
 test("a script on the page can't start it", () => {
   const g = grid();
-  g.click(1, 300, g.tile, { isTrusted: false });
+  g.click(1, 300, g.gap, { isTrusted: false });
   assert.equal(g.on, false);
   g.click();
   g.move(500, 0, { isTrusted: false });
@@ -382,6 +472,6 @@ test("clicks aren't held back for good when something unusual happens", () => {
   g.release(2);
   g.click();
   g.send("pointerdown", g.area, { pointerId: 2, buttons: 1 }); // never heard letting go
-  g.click(0);
+  g.click(0, 300, g.tile);
   assert.ok(g.wall.showing());
 });
