@@ -134,6 +134,185 @@ test("giving a tag a name that's taken says which posts had both", async () => {
   assert.deepEqual(rows.map(({ tags }) => tags.join()), ["cats", "cats", "cats"]);
 });
 
+// Enough IndexedDB for add, finish, search and count: compound keys, the order index, and cursors.
+function bookmarkStore() {
+  const rank = (value) => (typeof value === "number" ? 0 : typeof value === "string" ? 1 : Array.isArray(value) ? 2 : 3);
+  const cmp = (a, b) => {
+    if (Array.isArray(a) && Array.isArray(b)) {
+      for (let i = 0; i < Math.min(a.length, b.length); i++) {
+        const n = cmp(a[i], b[i]);
+        if (n) return n;
+      }
+      return a.length - b.length;
+    }
+    if (a === b) return 0;
+    const d = rank(a) - rank(b);
+    return d || (a < b ? -1 : 1);
+  };
+  const inRange = (key, range) => {
+    if (!range) return true;
+    if (range.lower !== undefined) {
+      const n = cmp(key, range.lower);
+      if (n < 0 || (n === 0 && range.lowerOpen)) return false;
+    }
+    if (range.upper !== undefined) {
+      const n = cmp(key, range.upper);
+      if (n > 0 || (n === 0 && range.upperOpen)) return false;
+    }
+    return true;
+  };
+  const keyOf = (value, path) => (Array.isArray(path) ? path.map((part) => keyOf(value, part)) : value[path]);
+  const stores = new Map();
+  const request = () => ({ result: undefined, error: null, onsuccess: null, onerror: null });
+  const IDBKeyRange = { bound: (lower, upper, lowerOpen = false, upperOpen = false) => ({ lower, upper, lowerOpen, upperOpen }) };
+  const db = {
+    onclose: null,
+    createObjectStore(name, { keyPath }) {
+      const store = { keyPath, rows: new Map(), indexes: new Map() };
+      stores.set(name, store);
+      return { createIndex(index, path) { store.indexes.set(index, path); } };
+    },
+    transaction(names, mode) {
+      const transaction = { error: null, oncomplete: null, onerror: null, onabort: null, pending: 0, done: false };
+      const settle = () => {
+        if (transaction.done || transaction.pending) return;
+        transaction.done = true;
+        queueMicrotask(() => transaction.oncomplete?.());
+      };
+      const run = (work) => {
+        const req = request();
+        transaction.pending += 1;
+        queueMicrotask(() => {
+          try {
+            req.result = work();
+            req.onsuccess?.({ target: req });
+          } catch (error) {
+            req.error = transaction.error = error;
+            req.onerror?.({ target: req });
+            transaction.onerror?.();
+          } finally {
+            transaction.pending -= 1;
+            settle();
+          }
+        });
+        return req;
+      };
+      const objectStore = (name) => {
+        const store = stores.get(name);
+        const rows = () => [...store.rows.values()];
+        const cursorOn = (list, range, direction, keyOfRow) => {
+          const req = request();
+          const found = list().filter((row) => inRange(keyOfRow(row), range));
+          if (direction === "prev") found.reverse();
+          let i = 0;
+          const step = () => {
+            transaction.pending += 1;
+            queueMicrotask(() => {
+              const row = found[i];
+              req.result = !row ? null : {
+                value: structuredClone(row),
+                primaryKey: keyOf(row, store.keyPath),
+                continue() { i += 1; step(); },
+                update(value) { store.rows.set(JSON.stringify(keyOf(value, store.keyPath)), structuredClone(value)); },
+                delete() { store.rows.delete(JSON.stringify(keyOf(row, store.keyPath))); },
+              };
+              req.onsuccess?.({ target: req });
+              transaction.pending -= 1;
+              if (!req.result && !transaction.pending && !transaction.done) {
+                transaction.done = true;
+                queueMicrotask(() => transaction.oncomplete?.());
+              }
+            });
+          };
+          transaction.pending += 1;
+          queueMicrotask(() => { transaction.pending -= 1; step(); });
+          return req;
+        };
+        return {
+          get: (key) => run(() => structuredClone(store.rows.get(JSON.stringify(key)))),
+          put(value) {
+            if (mode !== "readwrite") throw new Error("readonly");
+            store.rows.set(JSON.stringify(keyOf(value, store.keyPath)), structuredClone(value));
+            return run(() => keyOf(value, store.keyPath));
+          },
+          delete(key) {
+            store.rows.delete(JSON.stringify(key));
+            return run(() => undefined);
+          },
+          clear() { store.rows.clear(); return run(() => undefined); },
+          count: () => run(() => store.rows.size),
+          getAll: (range) => run(() => rows().filter((row) => inRange(keyOf(row, store.keyPath), range)).map((row) => structuredClone(row))),
+          openCursor: (range, direction) => cursorOn(rows, range, direction, (row) => keyOf(row, store.keyPath)),
+          index(index) {
+            const path = store.indexes.get(index);
+            const indexed = () => rows().sort((a, b) => cmp(keyOf(a, path), keyOf(b, path)) || cmp(keyOf(a, store.keyPath), keyOf(b, store.keyPath)));
+            return {
+              getAll: (range) => run(() => indexed().filter((row) => inRange(keyOf(row, path), range)).map((row) => structuredClone(row))),
+              count: (range) => run(() => indexed().filter((row) => inRange(keyOf(row, path), range)).length),
+              openCursor: (range, direction) => cursorOn(indexed, range, direction, (row) => keyOf(row, path)),
+            };
+          },
+        };
+      };
+      transaction.objectStore = objectStore;
+      queueMicrotask(settle);
+      return transaction;
+    },
+  };
+  const indexedDB = {
+    open() {
+      const req = request();
+      queueMicrotask(() => {
+        req.result = db;
+        req.onupgradeneeded?.({ oldVersion: stores.size ? 2 : 0, target: req });
+        req.onsuccess?.({ target: req });
+      });
+      return req;
+    },
+  };
+  return run("bookmarks/memory.js", { indexedDB, IDBKeyRange }).XKeepMemory;
+}
+
+const bookmark = (id, position) => ({ id: String(id), position, username: "a", text: `t${id}`, kinds: ["text"], items: [] });
+const bookmarks = (from, to) => Array.from({ length: to - from }, (_, i) => bookmark(from + i + 1, from + i));
+
+async function rememberAll(memory, n, pass) {
+  for (let i = 0; i < n; i += 20) await memory.add("me", pass, bookmarks(i, Math.min(n, i + 20)));
+  await memory.finish("me", pass, n - 1);
+}
+
+test("a refresh that has only seen the first posts still shows the ones remembered before", async () => {
+  const memory = bookmarkStore();
+  await rememberAll(memory, 80, 100000);
+  await memory.add("me", 200000, bookmarks(0, 2));
+  const shown = await memory.search("me", { type: "all" });
+  assert.equal(shown.gap, false);
+  assert.equal(shown.size, 80);
+  assert.equal(shown.ids.length, 80);
+  assert.equal((await memory.stats("me")).complete, 100000);
+  assert.deepEqual(await memory.count(), [80, 0]);
+});
+
+test("calling the list finished after one page does not forget the rest", async () => {
+  const memory = bookmarkStore();
+  await rememberAll(memory, 40, 100000);
+  await memory.add("me", 200000, bookmarks(0, 20));
+  await memory.finish("me", 200000, 19);
+  assert.deepEqual(await memory.count(), [40, 0]);
+  assert.equal((await memory.search("me", { type: "all" })).ids.length, 40);
+  assert.equal((await memory.stats("me")).complete, 100000);
+});
+
+test("reaching the end still forgets a few bookmarks that are gone", async () => {
+  const memory = bookmarkStore();
+  await rememberAll(memory, 40, 100000);
+  const kept = [...bookmarks(0, 10), ...bookmarks(13, 40).map((post, i) => ({ ...post, position: 10 + i }))];
+  for (let i = 0; i < kept.length; i += 20) await memory.add("me", 200000, kept.slice(i, i + 20));
+  await memory.finish("me", 200000, kept.length - 1);
+  assert.deepEqual(await memory.count(), [37, 0]);
+  assert.equal((await memory.stats("me")).complete, 200000);
+});
+
 test("forgetting takes the picture fingerprints along, and keeps the tags", async () => {
   const cleared = [];
   const counts = { posts: 3, looks: 5 };

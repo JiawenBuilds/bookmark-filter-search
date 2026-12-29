@@ -179,19 +179,33 @@
           posts.put({ account, pass, order: orderOf(pass, position), ...post, last: before?.pass === pass && Boolean(before.last) });
         });
         // Mark the last post, unless what follows it is known: it and the ones above it have been seen
-        // before, next to each other, and it wasn't marked then.
+        // before, next to each other, and it wasn't marked then. A new pass that has only just started
+        // still has posts from the one before, and those stay remembered until this pass reaches them.
         const { position, id } = found.at(-1);
+        const settled = () => {
+          lists.put(list);
+          // Posts from before that this pass went by without seeing are no longer bookmarked.
+          if (list.reached !== Infinity) removeStale(posts, account, pass, list.reached, orderOf(pass, list.end), MOST_AT_ONCE);
+        };
         if (position > list.end) {
           if (list.endId && list.endId !== id) setLast(posts, account, list.endId, false);
-          const [first, second, third] = list.run ?? [];
-          if (third < second && second < first && !befores.at(-1)?.last) {
-            posts.index("order").count(between(account, third, first)).onsuccess = ({ target }) => setLast(posts, account, id, target.result > 4);
-          } else setLast(posts, account, id, true);
           Object.assign(list, { end: position, endId: id });
-        }
-        lists.put(list);
-        // Posts from before that this pass went by without seeing are no longer bookmarked.
-        if (list.reached !== Infinity) removeStale(posts, account, pass, list.reached, orderOf(pass, list.end), MOST_AT_ONCE);
+          let older = false;
+          posts.openCursor(everyId(account)).onsuccess = ({ target: { result: cursor } }) => {
+            if (cursor) {
+              if (cursor.value.pass !== pass) older = true;
+              else return cursor.continue();
+            }
+            if (older) setLast(posts, account, id, false);
+            else {
+              const [first, second, third] = list.run ?? [];
+              if (third < second && second < first && !befores.at(-1)?.last) {
+                posts.index("order").count(between(account, third, first)).onsuccess = ({ target }) => setLast(posts, account, id, target.result > 4);
+              } else setLast(posts, account, id, true);
+            }
+            settled();
+          };
+        } else settled();
       }
     }),
     /** The pass reached the end of the list. */
@@ -201,8 +215,14 @@
       posts.index("order").count(all).onsuccess = ({ target: { result: total } }) => {
         posts.index("order").count(beyond).onsuccess = ({ target: { result: left } }) => {
           // X sometimes ends a list early. Forgetting a great many at once would be a mistake, then.
-          if (left <= Math.max(20, total * 0.05)) removeStale(posts, account, pass, -Infinity, Infinity);
-          lists.get(account).onsuccess = ({ target }) => lists.put({ ...target.result, account, complete: pass });
+          // A pass that only got through about one page, while others are still remembered, hasn't
+          // reached the end: a refresh starts the list again from the top.
+          const seen = total - left;
+          const early = left > 0 && seen <= 20;
+          if (!early && left <= Math.max(20, total * 0.05)) removeStale(posts, account, pass, -Infinity, Infinity);
+          lists.get(account).onsuccess = ({ target }) => {
+            if (!early) lists.put({ ...target.result, account, complete: pass });
+          };
         };
       };
     }),
