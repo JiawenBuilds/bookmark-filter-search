@@ -1,7 +1,9 @@
 # When a push to main changes the version in manifest.json, build the zip, tag
-# that version, and publish a GitHub release with the zip. If the version is
-# the same as before the push, nothing is released. If the tag already exists,
-# a second release is not created.
+# that version, and publish a GitHub release with the zip. The release body
+# includes the commit notes since the previous version tag and a compare link
+# from that tag to the new one. If the version is the same as before the push,
+# nothing is released. If the tag already exists, a second release is not
+# created.
 name: Release
 
 on:
@@ -23,6 +25,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          fetch-tags: true
 
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -49,6 +52,7 @@ jobs:
               PREVIOUS="$(git show "${BEFORE}:manifest.json" | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version")"
             fi
           fi
+          echo "previous=${PREVIOUS}" >> "$GITHUB_OUTPUT"
 
           if [ "${VERSION}" = "${PREVIOUS}" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -84,8 +88,84 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
           VERSION: ${{ steps.version.outputs.version }}
+          PREVIOUS: ${{ steps.version.outputs.previous }}
         run: |
           set -euo pipefail
           ZIP="dist/bookmark-filter-search-${VERSION}.zip"
           test -f "${ZIP}"
-          gh release create "${TAG}" "${ZIP}" --title "${TAG}" --notes "Bookmark Filter & Search ${VERSION}"
+
+          git fetch --tags --force origin
+
+          PREVIOUS_TAG=""
+          if [ -n "${PREVIOUS}" ] && git rev-parse -q --verify "refs/tags/v${PREVIOUS}" >/dev/null; then
+            PREVIOUS_TAG="v${PREVIOUS}"
+          else
+            while IFS= read -r candidate; do
+              if [ "${candidate}" != "${TAG}" ] && git merge-base --is-ancestor "${candidate}" HEAD; then
+                PREVIOUS_TAG="${candidate}"
+                break
+              fi
+            done < <(git tag -l 'v*' --sort=-v:refname)
+          fi
+          echo "previous_tag=${PREVIOUS_TAG:-none}"
+
+          NOTES="$(mktemp)"
+          RANGE="HEAD"
+          if [ -n "${PREVIOUS_TAG}" ]; then
+            RANGE="${PREVIOUS_TAG}..HEAD"
+          fi
+          export TAG VERSION PREVIOUS_TAG RANGE NOTES
+          node <<'NODE'
+          const { execFileSync } = require("node:child_process");
+          const fs = require("node:fs");
+
+          const version = process.env.VERSION;
+          const tag = process.env.TAG;
+          const previousTag = process.env.PREVIOUS_TAG || "";
+          const repo = process.env.GITHUB_REPOSITORY;
+          const range = process.env.RANGE;
+          const notesPath = process.env.NOTES;
+
+          const raw = execFileSync(
+            "git",
+            ["log", "--reverse", "--no-merges", "--format=%s%x1e%b%x1f", range],
+            { encoding: "utf8" }
+          );
+
+          const commits = raw
+            .split("\x1f")
+            .map((chunk) => chunk.trim())
+            .filter(Boolean)
+            .map((chunk) => {
+              const [subject, body = ""] = chunk.split("\x1e");
+              const cleaned = body
+                .split("\n")
+                .filter((line) => !/^Co-authored-by:/i.test(line.trim()))
+                .join("\n")
+                .trim();
+              return { subject: subject.trim(), body: cleaned };
+            });
+
+          const lines = [`Bookmark Filter & Search ${version}`, ""];
+          for (const commit of commits) {
+            lines.push(`- ${commit.subject}`);
+            if (commit.body) {
+              lines.push("");
+              for (const line of commit.body.split("\n")) {
+                lines.push(line ? `  ${line}` : "");
+              }
+            }
+            lines.push("");
+          }
+          if (previousTag) {
+            lines.push(
+              `**Full Changelog**: https://github.com/${repo}/compare/${previousTag}...${tag}`
+            );
+          } else {
+            lines.push(`**Full Changelog**: https://github.com/${repo}/commits/${tag}`);
+          }
+          fs.writeFileSync(notesPath, `${lines.join("\n")}\n`);
+          NODE
+
+          cat "${NOTES}"
+          gh release create "${TAG}" "${ZIP}" --title "${TAG}" --notes-file "${NOTES}"
