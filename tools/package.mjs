@@ -11,8 +11,8 @@ export const MANIFEST_KEYS = ["manifest_version", "name", "version", "descriptio
 export const CHROME_APIS = ["runtime", "storage", "tabs", "i18n"];
 export const MAY_FETCH = ["src/shared/report.js"];
 // X and its pictures and videos, X's short links, the feedback service, GitHub for a report you open there yourself,
-// and the name that SVG goes by.
-export const HOSTS = ["x.com", "pbs.twimg.com", "video.twimg.com", "t.co", "bookmark-filter-feedback.jiawenbuilds.workers.dev", "github.com", "www.w3.org"];
+// Ko-fi, Patreon and our website for the links in settings, and the name that SVG goes by.
+export const HOSTS = ["x.com", "pbs.twimg.com", "video.twimg.com", "t.co", "bookmark-filter-feedback.jiawenbuilds.workers.dev", "github.com", "ko-fi.com", "www.patreon.com", "jiawen-builds.pages.dev", "www.w3.org"];
 // Where problem reports go.
 export const REPORTS = { service: "https://bookmark-filter-feedback.jiawenbuilds.workers.dev", repo: "JiawenBuilds/bookmark-filter-search" };
 

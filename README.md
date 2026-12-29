@@ -70,11 +70,13 @@ to it. **Forget them** in settings deletes the bookmarks and the fingerprints, a
 through Chrome if you have that on. Pictures and videos come from X's own servers, and X gets what you search for when X's
 own search is used. X's page can see what the extension shows on it.
 
-It sends the developer nothing unless you press **Send** in **Report a problem**, in settings. A report shows everything that's
-in it: what you write, versions, languages, the kind of page, and codes for recent problems, which are only kept until Chrome
-closes. It goes through our service at Cloudflare to a private list on GitHub, and the developer reads it with help from
-Cursor's AI tools. **Open on GitHub** instead opens it as a new public issue on
-[JiawenBuilds/bookmark-filter-search](https://github.com/JiawenBuilds/bookmark-filter-search), which you post there yourself.
+The extension sends the developer only the problem reports you choose to send, from **Report a problem** in settings. Tips
+and memberships happen entirely on Ko-fi and Patreon, where the developer receives your supporter details. Each report shows
+everything that's in it: what you write, versions, languages, the kind of page, and codes for recent problems, which are
+only kept until Chrome closes. It goes through our service at Cloudflare to a private list on GitHub, and the developer
+reads it with help from Cursor's AI tools. **Open on GitHub** instead opens it as a new public issue on
+[JiawenBuilds/bookmark-filter-search](https://github.com/JiawenBuilds/bookmark-filter-search), which you post there
+yourself.
 
 If you also install our own companion extension, which saves media, the two can work together. Nothing is shared until you
 approve it in settings, and approve this one in its settings. This one then tells it who wrote a post in the grid or one you've
@@ -85,6 +87,9 @@ extension, none of this shows.
 
 It asks Chrome for two permissions, `storage` and `unlimitedStorage`, and runs on x.com only. It reads posts from the page
 you're looking at and leaves X's own code and network traffic alone. X can still notice or limit extensions like this one.
+
+## Support
+Bookmark Filter & Search is free, and every feature is open to everyone. If you'd like to support it, you can leave a tip or become a member on [Ko-fi](https://ko-fi.com/jiawenbuilds), or become a member on [Patreon](https://www.patreon.com/cw/JiawenBuilds). Memberships are monthly. They don't unlock anything in the extension. Builder members can vote in occasional polls about ideas for it.
 
 ## Tests
 `node --test "test/*.test.mjs"`, with Node 22.2 or newer. Nothing needs to be installed.

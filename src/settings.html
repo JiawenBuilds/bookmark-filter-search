@@ -23,6 +23,8 @@
   input[type=checkbox] { flex: none; width: 18px; height: 18px; accent-color: var(--accent); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .hint { margin: 0; color: var(--dim); font-size: 12px; }
+  .hint a { color: var(--accent); }
+  #website { margin-top: 8px; }
   button { cursor: pointer; }
   button:disabled { opacity: .5; cursor: default; }
   #state { position: sticky; bottom: 0; margin: 0 -20px -20px; padding: 10px 20px; background: var(--bg); }
@@ -52,6 +54,8 @@
   <fieldset>
     <div class="row"><span>Something not working?</span><button id="report" type="button">Report a problem</button></div>
   </fieldset>
+  <p class="hint">Bookmark Filter &amp; Search is free, and every feature is open to everyone. If you'd like to support it, you can leave a tip or become a member on <a href="https://ko-fi.com/jiawenbuilds" target="_blank" rel="noopener noreferrer">Ko-fi</a>, or become a member on <a href="https://www.patreon.com/cw/JiawenBuilds" target="_blank" rel="noopener noreferrer">Patreon</a>.</p>
+  <p class="hint" id="website"><a href="https://jiawen-builds.pages.dev/" target="_blank" rel="noopener noreferrer">Jiawen Builds website</a></p>
   <p class="hint" id="state" role="status"></p>
   <script src="shared/core.js"></script>
   <script src="bookmarks/search.js"></script>
