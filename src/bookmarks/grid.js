@@ -38,7 +38,8 @@
   // ---------- scrolling with the middle button ----------
 
   // What Chrome does with the middle button on Windows: press and let go to keep scrolling, or hold it and
-  // drag. It's done here because Chrome's own won't start on a tile, which is a link, or before there's
+  // drag. On a post, that button opens it in another tab, so this starts in the empty spaces around them.
+  // It's done here because Chrome's own won't start from beside or above the grid, or before there's
   // anything to scroll. It also waits at the end once it's reached, and none of it counts as you scrolling,
   // so nothing more would be loaded. Having it here, it works on every system.
   const STILL = 15; // this close to where it started, nothing moves
@@ -46,13 +47,20 @@
   const ASK_EVERY = 250;
   /** Pixels a second for the mouse being `far` below where it started. Close to Chrome's own. */
   const speedFor = (far) => (Math.abs(far) <= STILL ? 0 : Math.sign(far) * Math.min(FASTEST, 0.04 * Math.abs(far) ** 2.2));
-  const KEEPS_MIDDLE = "a[href]:not(.pk-tile-open), input, textarea, select, [contenteditable='true']";
+  const KEEPS_MIDDLE = ".pk-tile, .pk-card, a[href], input, textarea, select, [contenteditable='true']";
+  const CONTROLS = `${KEEPS_MIDDLE}, button, label, .pk-search, .pk-pair, .pk-ask`;
+  // Besides those, what on X's page does something when pressed, or lies over the page.
+  const TAKEN = `${CONTROLS}, .pk-floating, [contenteditable]:not([contenteditable='false']), article, [role='article'], form, video, img, svg, iframe, ` +
+    "[tabindex='0'], [aria-haspopup], [role='button'], [role='link'], [role='tab'], [role='checkbox'], [role='switch'], [role='slider'], " +
+    "[role='textbox'], [role='combobox'], [role='search'], [role='searchbox'], [role='option'], [role='menuitem'], " +
+    "[role='menu'], [role='listbox'], [role='dialog'], [role='alertdialog'], [role='alert'], [role='tooltip'], dialog, [popover], " +
+    "#layers, [data-testid*='Drawer']";
 
   /**
-   * area(): what scrolls, or null. coming(): whether scrolling would load more. onAsk(): you're scrolling down.
+   * area(): what scrolls, or null. startable(event): whether it may start from there. coming(): whether scrolling would load more. onAsk(): you're scrolling down.
    * drawn(at): shows { x, y, way } while it's on, and null once it isn't.
    */
-  function autoscroll({ area, coming, onAsk, drawn }) {
+  function autoscroll({ area, startable, coming, onAsk, drawn }) {
     let run = null; // { x, y, far, way, holding, dragged, rest, last, askedAt, frame, pointer }
     let eaten = null; // a press whose other events are for nobody: { down: the pointers still pressed, held, timer }
     let escaped = false; // the last press of Escape ended it, so holding that key does nothing more
@@ -147,9 +155,9 @@
         forget();
         const node = area();
         // Nothing starts from a middle press made while another button is down.
-        if (id === null || event.button !== 1 || !event.isTrusted || !node?.contains(event.target)) return;
-        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.target.closest?.(KEEPS_MIDDLE)) return;
-        // Or Chrome would start its own, or open the post. A tile never opens this way, even with nothing to scroll.
+        if (id === null || event.button !== 1 || !event.isTrusted || !node) return;
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !startable(event)) return;
+        // Or Chrome would start its own, even with nothing to scroll.
         eat(event);
         claim(id, id);
         // Keeps the mouse's events coming here until it's let go, also over an embedded frame or outside the window.
@@ -286,7 +294,7 @@
       const [item] = post.items;
       const open = el("a", { href: linkTo(post), target: "_blank", rel: "noopener", className: "pk-tile-open" });
       open.setAttribute("aria-label", `${item ? NAMES[item.kind] : "Post"} from @${post.username}${post.text ? `: ${post.text.slice(0, 80)}` : ""}`);
-      // A plain click opens the viewer; Ctrl-click opens the post, as on any link. The middle button scrolls.
+      // A plain click opens the viewer; Ctrl-click and middle-click open the post, as on any link.
       open.addEventListener("click", (event) => {
         if (event.shiftKey && picks.active) {
           event.preventDefault();
@@ -521,6 +529,14 @@
       });
       // Shift-click would select the text in between as well.
       node.addEventListener("mousedown", (event) => event.shiftKey && picks.active && event.preventDefault());
+      // The middle button opens it too, wherever on the post it isn't a link already.
+      const middle = (event) => event.button === 1 && event.isTrusted && !event.target.closest?.("a[href]");
+      node.addEventListener("mousedown", (event) => middle(event) && event.preventDefault());
+      node.addEventListener("auxclick", (event) => {
+        if (!middle(event)) return;
+        event.preventDefault();
+        open();
+      });
       node.addEventListener("keydown", (event) => event.key === "Enter" && event.target === node && open());
       node.append(box);
       return { post, node };
@@ -1054,16 +1070,34 @@
       });
     }
 
+    // Between and around the posts, in the filter bar's empty spaces, and in those of X's sidebars and the
+    // rest of the page on either side.
+    function startable({ target, clientX }) {
+      if (root.contains(target)) return !target.closest?.(KEEPS_MIDDLE);
+      if (target === edge) return true;
+      if (!anchor?.isConnected || !target.closest) return false;
+      if (anchor.contains(target)) return !target.closest(CONTROLS);
+      const { left, right } = root.getBoundingClientRect();
+      if (clientX >= left && clientX < right) return false;
+      // What holds both this and the filter bar is just the page, whatever it's marked as.
+      const taken = target.closest(TAKEN);
+      if ((taken && !taken.contains(anchor)) || ["pointer", "text"].includes(getComputedStyle(target).cursor)) return false;
+      // Only X's page itself, and nothing else laid over it.
+      let page = anchor;
+      while (page.parentElement && page.parentElement !== document.body) page = page.parentElement;
+      return page.contains(target) || target.contains(page);
+    }
     let marker = null; // where scrolling with the middle button began
     const rolling = autoscroll({
       area: () => (viewer ? null : root),
+      startable,
       coming: () => !status || status.more === true,
       onAsk: () => hungry() && onAsk(),
       drawn(at) {
         if (!at) {
           marker.remove();
           marker = null;
-          root?.removeAttribute("data-rolling");
+          document.documentElement.removeAttribute("data-xkeep-rolling");
           return;
         }
         if (!marker) {
@@ -1074,7 +1108,7 @@
           Object.assign(marker.style, { left: `${at.x}px`, top: `${at.y}px` });
           document.body.append(marker);
         }
-        root.dataset.rolling = at.way > 0 ? "down" : at.way < 0 ? "up" : "";
+        document.documentElement.setAttribute("data-xkeep-rolling", at.way > 0 ? "down" : at.way < 0 ? "up" : "");
       },
     });
 
