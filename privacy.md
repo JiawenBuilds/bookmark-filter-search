@@ -1,10 +1,10 @@
 # Privacy policy for Bookmark Filter & Search
 
-Last updated: December 27, 2026
+Last updated: December 28, 2026
 
 Bookmark Filter & Search is a Chrome extension that helps you find and organize your bookmarks on X. It's made by Jiawen Builds ("we"). It isn't made by or connected to X.
 
-**In short:** your bookmarks and tags stay on your computer. We receive nothing unless you write a problem report and press Send.
+**In short:** your bookmarks and tags stay on your computer. The extension sends us only the problem reports you choose to send. Tips and memberships happen entirely on Ko-fi and Patreon, where we receive your supporter details.
 
 ## What stays on your computer
 
@@ -66,6 +66,18 @@ Your bookmarks, searches, tags, post links and username aren't included, unless 
 **How long we keep reports:** we delete them within 90 days of closing them, and at most a year after you sent them. That includes copies in our AI tools.
 
 **Open on GitHub** is a separate choice. It sends the text to GitHub as soon as the page opens. If you submit it there, it's public and shows your GitHub name.
+
+## If you support us on Ko-fi or Patreon
+
+The extension's settings have links to our pages on Ko-fi and Patreon. Opening them is up to you, and the extension adds nothing about you to either link. Ko-fi's [own privacy policy](https://more.ko-fi.com/privacy) and Patreon's [own privacy policy](https://privacy.patreon.com/policies) apply there.
+
+**On Ko-fi,** if you leave a tip or become a member, we receive the name and email address you enter, the amount, your membership tier if you have one, and your message if you write one. Stripe, which handles the payment, also shows us your legal name, the address linked to your card and limited card or bank details. We never see your full card number.
+
+**On Patreon,** if you become a member, we receive your profile name, your email address unless you chose not to share it, your tier, and the history of your membership payments. We don't see your card details.
+
+If you vote in a members' poll, we also see the votes cast there.
+
+We use this only to handle your tip or membership, provide what your tier includes, reply to you and keep the records the law asks for. We don't connect it to problem reports or to how you use the extension. To see or delete what we have, write to jiawenbuilds@gmail.com. We may have to keep some payment records by law.
 
 ## Deleting your information
 
