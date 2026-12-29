@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Bookmark Filter & Search",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "description": "Search, filter and tag your bookmarks, or browse them as a wall of pictures. Works with X. Not made by or connected to X.",
   "minimum_chrome_version": "120",
   "permissions": [
