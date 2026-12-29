@@ -1354,7 +1354,8 @@
     let stale = false; // the list still holds the previous results
     let swapping;
     // X is only ever asked for more posts because you did something: opening a filter, scrolling or
-    // pressing a button each allow one more page. Nothing here goes on by itself.
+    // pressing a button each allow one more page. Nothing here goes on by itself, except while you've
+    // left the grid scrolling with the middle mouse button, which counts as you scrolling.
     let allowed = false;
     let scrolledAt = 0; // you scrolled, and no page has arrived since
     // A gap between pages even so, and nothing at all while the tab is in the background.
@@ -2267,7 +2268,7 @@
       }
       if (digging) {
         const { count, total } = digging;
-        return { text: diggingText(), button: "Hold to go further back", hold: true, run: () => scroller.more(),
+        return { text: diggingText(), button: "Hold to go further back", hold: true, more: true, run: () => scroller.more(),
           progress: count < total ? count / total : undefined };
       }
       if (browsing?.failed) {
@@ -2286,7 +2287,7 @@
       if (moreComing()) return null;
       if (browsing) {
         if (browsing.gap && !ended && !browsing.end) {
-          return allowed ? null : { text: "You've bookmarked a lot since last time. Scroll to catch up.", button: "Load more", run: () => scroller.more() };
+          return allowed ? null : { text: "You've bookmarked a lot since last time. Scroll to catch up.", button: "Load more", more: true, run: () => scroller.more() };
         }
         if (remembered?.complete || needsMemory(current) || !canCheckHere(current)) return { text: browsedText() };
         return { text: browsedText(), button: "Find older ones", run: startDigging };
@@ -2294,7 +2295,7 @@
       if (done()) return finished();
       return allowed || filling ? null : waiting();
     }
-    const waiting = () => ({ text: `${soFar()} Scroll for more.`.trim(), button: "Load more", run: () => scroller.more() });
+    const waiting = () => ({ text: `${soFar()} Scroll for more.`.trim(), button: "Load more", more: true, run: () => scroller.more() });
     function soFar() {
       if (remembered && !remembered.gap) return rememberedText();
       return nothingLately();

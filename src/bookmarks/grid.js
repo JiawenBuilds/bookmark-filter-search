@@ -35,6 +35,194 @@
   }
   globalThis.XKeepSpace = space;
 
+  // ---------- scrolling with the middle button ----------
+
+  // What Chrome does with the middle button on Windows: press and let go to keep scrolling, or hold it and
+  // drag. It's done here because Chrome's own won't start on a tile, which is a link, or before there's
+  // anything to scroll. It also waits at the end once it's reached, and none of it counts as you scrolling,
+  // so nothing more would be loaded. Having it here, it works on every system.
+  const STILL = 15; // this close to where it started, nothing moves
+  const FASTEST = 10000; // pixels a second
+  const ASK_EVERY = 250;
+  /** Pixels a second for the mouse being `far` below where it started. Close to Chrome's own. */
+  const speedFor = (far) => (Math.abs(far) <= STILL ? 0 : Math.sign(far) * Math.min(FASTEST, 0.04 * Math.abs(far) ** 2.2));
+  const KEEPS_MIDDLE = "a[href]:not(.pk-tile-open), input, textarea, select, [contenteditable='true']";
+
+  /**
+   * area(): what scrolls, or null. coming(): whether scrolling would load more. onAsk(): you're scrolling down.
+   * drawn(at): shows { x, y, way } while it's on, and null once it isn't.
+   */
+  function autoscroll({ area, coming, onAsk, drawn }) {
+    let run = null; // { x, y, far, way, holding, dragged, rest, last, askedAt, frame, pointer }
+    let eaten = null; // a press whose other events are for nobody: { down: the pointers still pressed, held, timer }
+    let escaped = false; // the last press of Escape ended it, so holding that key does nothing more
+    let pointer = null; // the one whose middle button has just been pressed, which the mousedown after it doesn't say
+    const eat = (event) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    const forget = () => {
+      clearTimeout(eaten?.timer);
+      eaten = null;
+    };
+    // `held` is the one whose middle button is still down, if any is.
+    const claim = (id, held = null) => {
+      forget();
+      eaten = { down: new Set(held === null ? [id] : [id, held]), held, timer: 0 };
+    };
+    // The click comes straight after letting go.
+    const letGo = (id) => {
+      if (!eaten?.down.delete(id) || eaten.down.size) return;
+      eaten.timer = setTimeout(forget, 100);
+    };
+    const show = () => drawn({ x: run.x, y: run.y, way: run.way });
+
+    function stop() {
+      if (!run) return;
+      cancelAnimationFrame(run.frame);
+      run = null;
+      drawn(null);
+    }
+    function frame(now) {
+      const node = area();
+      if (!node?.isConnected || document.hidden) {
+        stop();
+        return;
+      }
+      const speed = speedFor(run.far);
+      run.rest += (speed * Math.min(100, Math.max(0, now - run.last))) / 1000;
+      run.last = now;
+      const whole = Math.trunc(run.rest); // Chrome rounds what it's given
+      if (whole) {
+        node.scrollTop += whole;
+        run.rest -= whole;
+      }
+      // Also while waiting at the end, so it goes on once more has arrived.
+      if (speed > 0 && now - run.askedAt >= ASK_EVERY) {
+        run.askedAt = now;
+        onAsk();
+      }
+      if (run) run.frame = requestAnimationFrame(frame);
+    }
+    function follow(event) {
+      run.far = event.clientY - run.y;
+      if (run.holding && Math.hypot(event.clientX - run.x, run.far) > STILL) run.dragged = true;
+      const way = Math.sign(speedFor(run.far));
+      if (way === run.way) return;
+      Object.assign(run, { way, rest: 0 });
+      show();
+    }
+    function letGoForGood() {
+      run.holding = false;
+      if (run.dragged) stop();
+    }
+    function released({ buttons }, id) {
+      if (buttons) return;
+      letGo(id);
+      if (run?.holding && run.pointer === id) letGoForGood();
+    }
+    function leave(event, id) {
+      claim(id, run.holding ? run.pointer : null);
+      stop();
+      eat(event);
+    }
+
+    const listeners = {
+      pointerdown(event) {
+        pointer = event.button === 1 ? event.pointerId : null;
+        // The same pointer pressing again means its letting go was missed.
+        if (run?.holding && run.pointer === event.pointerId) stop();
+        if (run) leave(event, event.pointerId);
+        // While the middle button is still held, a finger elsewhere leaves the press alone. Otherwise it's over,
+        // even if letting go was missed.
+        else if (!eaten?.down.has(eaten.held) || eaten.down.has(event.pointerId)) forget();
+      },
+      mousedown(event) {
+        const id = pointer;
+        pointer = null;
+        // Another button while the middle one is held comes without a pointerdown.
+        if (run?.holding) return leave(event, run.pointer);
+        if (run) stop();
+        if (eaten?.down.size) return eat(event);
+        forget();
+        const node = area();
+        // Nothing starts from a middle press made while another button is down.
+        if (id === null || event.button !== 1 || !event.isTrusted || !node?.contains(event.target)) return;
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.target.closest?.(KEEPS_MIDDLE)) return;
+        // Or Chrome would start its own, or open the post. A tile never opens this way, even with nothing to scroll.
+        eat(event);
+        claim(id, id);
+        // Keeps the mouse's events coming here until it's let go, also over an embedded frame or outside the window.
+        try {
+          node.setPointerCapture(id);
+        } catch { /* already let go */ }
+        if (node.scrollHeight <= node.clientHeight && !coming()) return;
+        if (!node.contains(document.activeElement)) node.focus({ preventScroll: true });
+        const [x, y] = [event.clientX, event.clientY];
+        run = { pointer: id, x, y, far: 0, way: 0, holding: true, dragged: false, rest: 0, last: performance.now(), askedAt: -Infinity };
+        run.frame = requestAnimationFrame(frame);
+        show();
+      },
+      pointermove(event) {
+        if (!run || !event.isTrusted || event.pointerId !== run.pointer) return; // fingers and pens leave it be
+        follow(event);
+        if (run.holding && !(event.buttons & 4)) released(event, run.pointer); // in case letting go went unseen
+      },
+      // Passed on, as filter.js keeps track of the button being down with this.
+      pointerup(event) {
+        if (pointer === event.pointerId) pointer = null;
+        released(event, event.pointerId);
+      },
+      mouseup(event) {
+        if (eaten) eat(event);
+      },
+      pointercancel({ pointerId }) {
+        letGo(pointerId);
+        if (run?.holding && run.pointer === pointerId) stop();
+      },
+      click(event) {
+        if (eaten && event.detail) eat(event); // one from the keyboard has none
+      },
+      auxclick(event) {
+        if (eaten || run) eat(event);
+      },
+      contextmenu(event) {
+        if (eaten) eat(event);
+      },
+      keydown(event) {
+        if (escaped && event.key === "Escape") {
+          if (event.repeat) return eat(event);
+          escaped = false; // pressed again
+        }
+        if (run) {
+          if (event.repeat) return;
+          stop();
+          // Any key ends it, as in Chrome. Escape does only that.
+          if (event.key === "Escape") {
+            escaped = true;
+            eat(event);
+          }
+        } else if (eaten && !eaten.down.size) forget();
+      },
+      blur: (event) => event.target === window && stop(), // it only goes on while you're there
+    };
+    const hidden = () => document.hidden && stop();
+    return {
+      start() {
+        for (const [type, listener] of Object.entries(listeners)) addEventListener(type, listener, { capture: true, passive: type === "pointermove" });
+        document.addEventListener("visibilitychange", hidden);
+      },
+      end() {
+        stop();
+        forget();
+        escaped = false;
+        for (const [type, listener] of Object.entries(listeners)) removeEventListener(type, listener, true);
+        document.removeEventListener("visibilitychange", hidden);
+      },
+      stop,
+    };
+  }
+
   globalThis.XKeepGrid = ({ onHungry, onAsk, onPick, onTag, onLook, onReact, onMenu, reaction, actions, onPlace, similar, removing, isText, looks }) => {
     let root = null;
     let list = null;
@@ -98,7 +286,7 @@
       const [item] = post.items;
       const open = el("a", { href: linkTo(post), target: "_blank", rel: "noopener", className: "pk-tile-open" });
       open.setAttribute("aria-label", `${item ? NAMES[item.kind] : "Post"} from @${post.username}${post.text ? `: ${post.text.slice(0, 80)}` : ""}`);
-      // A plain click opens the viewer; Ctrl-click and middle-click open the post, as on any link.
+      // A plain click opens the viewer; Ctrl-click opens the post, as on any link. The middle button scrolls.
       open.addEventListener("click", (event) => {
         if (event.shiftKey && picks.active) {
           event.preventDefault();
@@ -152,6 +340,7 @@
         // A short wait, so sweeping the mouse across doesn't start every video on the way.
         tile.stop = stop;
         node.onpointerenter = () => {
+          if (marker) return;
           timer = setTimeout(() => {
             preview = el("video", { muted: true, loop: true, playsInline: true, src: smallest(item) });
             preview.addEventListener("playing", () => preview?.classList.add("pk-on"), { once: true });
@@ -450,6 +639,7 @@
       const { post } = tile;
       const item = post.items[index];
       if (!viewer) {
+        rolling.stop();
         viewer = { node: ui.floating("pk-viewer") };
         viewer.node.setAttribute("role", "dialog");
         viewer.node.setAttribute("aria-modal", "true");
@@ -864,6 +1054,30 @@
       });
     }
 
+    let marker = null; // where scrolling with the middle button began
+    const rolling = autoscroll({
+      area: () => (viewer ? null : root),
+      coming: () => !status || status.more === true,
+      onAsk: () => hungry() && onAsk(),
+      drawn(at) {
+        if (!at) {
+          marker.remove();
+          marker = null;
+          root?.removeAttribute("data-rolling");
+          return;
+        }
+        if (!marker) {
+          for (const tile of tiles.values()) tile.stop?.();
+          marker = ui.floating("pk-autoscroll");
+          marker.setAttribute("aria-hidden", "true");
+          marker.append(ui.svg([["path", { d: "M8.5 8L12 4.5 15.5 8zM8.5 16l3.5 3.5 3.5-3.5z", fill: "currentColor" }], ["circle", { cx: 12, cy: 12, r: 1.2, fill: "currentColor" }]]));
+          Object.assign(marker.style, { left: `${at.x}px`, top: `${at.y}px` });
+          document.body.append(marker);
+        }
+        root.dataset.rolling = at.way > 0 ? "down" : at.way < 0 ? "up" : "";
+      },
+    });
+
     return {
       get isOpen() { return root !== null; },
       get isHungry() { return hungry(); },
@@ -885,7 +1099,7 @@
       /** What the large view shows: { post, index, seconds }, or null. */
       showing: () => viewer && { post: tiles.get(viewer.postId).post, index: viewer.index, seconds: viewer.stage.at() },
       ids: () => tiles.keys(),
-      contains: (node) => Boolean(root?.contains(node) || viewer?.node.contains(node)),
+      contains: (node) => Boolean(root?.contains(node) || viewer?.node.contains(node) || marker?.contains(node)),
       open(bar) {
         globalThis.XKeepPicks.leave(); // what's selected in the list is out of sight now
         root = ui.floating("pk-wall");
@@ -917,6 +1131,7 @@
         // As with X's own feed, the wheel works wherever the mouse is on the page.
         addEventListener("wheel", onWheel, { passive: true });
         addEventListener("resize", onResize);
+        rolling.start();
         document.documentElement.setAttribute("data-xkeep-grid", "");
         putUnderMenus(root);
         buildEdge();
@@ -932,6 +1147,7 @@
       togglePicking: () => picks.toggle(),
       close() {
         if (!root) return;
+        rolling.end();
         closeViewer();
         picks.end();
         clearTimeout(quiet);
@@ -955,6 +1171,7 @@
       },
       clear() {
         if (!root) return;
+        rolling.stop();
         closeViewer();
         tiles.clear();
         setKind();
