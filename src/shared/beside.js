@@ -16,6 +16,7 @@
   let peer = null; // that one, once it's been met here
   let on = false; // whether it answers
   let settled = false; // whether that's known yet
+  let here = false; // the other extension said hello on this page, approved or not
   let me = {};
 
   const send = (type, data) => (peer && peer === approved ? chrome.runtime.sendMessage(peer, { to: "beside", type, data }).catch(() => null) : Promise.resolve(null));
@@ -102,6 +103,7 @@
       if (said?.is !== wants || said.version !== BESIDE || !/^[a-p]{32}$/.test(said.id) || said.id === chrome.runtime.id) return;
       if (met.includes(said.id) || (met.length >= 20 && said.id !== approved)) return;
       met.push(said.id);
+      here = true;
       say(); // it may have been the first here, with nobody to hear it yet
       known.then(join);
     }
@@ -172,5 +174,5 @@
     say();
   }
 
-  globalThis.XKeepBeside = { start, ask, get on() { return on; }, get settled() { return settled; }, get peer() { return on ? peer : null; } };
+  globalThis.XKeepBeside = { start, ask, get on() { return on; }, get settled() { return settled; }, get here() { return here; }, get peer() { return on ? peer : null; } };
 })();

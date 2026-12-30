@@ -2276,6 +2276,7 @@
         return {
           text: "Couldn't read your remembered bookmarks.",
           button: "Try again",
+          retry: true,
           run() {
             const again = state.failed;
             state.failed = null;
@@ -2394,7 +2395,7 @@
         const text = !limited ? "X had trouble sending more posts."
           : search ? `X only allows so many bookmark searches at a time. Wait until about ${clearBy}, then try again.`
           : `X is asking for a break before it sends more. Wait until about ${clearBy}, then try again.`;
-        status = { text, button: "Try again", run: press };
+        status = { text, button: "Try again", retry: true, run: press };
         wall.setStatus(status);
       }
       return {
