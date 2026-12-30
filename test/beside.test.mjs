@@ -94,7 +94,7 @@ test("alone, each knows that once X's page begins", async () => {
   assert.deepEqual([changes, beside.settled], [[], false]);
   page.fill();
   await settle();
-  assert.deepEqual([changes, beside.settled, beside.on], [[false], true, false]);
+  assert.deepEqual([changes, beside.settled, beside.on, beside.here], [[false], true, false, false]);
   assert.equal(await beside.ask("anything"), null);
 });
 
@@ -191,7 +191,7 @@ test("until you've approved it, an extension gets nothing and is sent nothing", 
   const b = page.install("files", { partner: null, answers });
   page.fill();
   await settle();
-  assert.deepEqual([a.changes, b.changes], [[false], [false]]);
+  assert.deepEqual([a.changes, b.changes, a.beside.here, b.beside.here], [[false], [false], true, true]);
   for (const type of ["tags", "post", "saved"]) {
     assert.deepEqual(await asking(a.hear, IDS.files, type), { refused: true });
     assert.deepEqual(await asking(b.hear, IDS.posts, type), { refused: true });

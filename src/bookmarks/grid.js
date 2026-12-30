@@ -294,7 +294,8 @@
       const [item] = post.items;
       const open = el("a", { href: linkTo(post), target: "_blank", rel: "noopener", className: "pk-tile-open" });
       open.setAttribute("aria-label", `${item ? NAMES[item.kind] : "Post"} from @${post.username}${post.text ? `: ${post.text.slice(0, 80)}` : ""}`);
-      // A plain click opens the viewer; Ctrl-click and middle-click open the post, as on any link.
+      // A plain click opens the large view; Ctrl-click and middle-click open the post, as on any link.
+      // A video or GIF stays with X's own player unless the other extension is installed.
       open.addEventListener("click", (event) => {
         if (event.shiftKey && picks.active) {
           event.preventDefault();
@@ -302,6 +303,7 @@
           return;
         }
         if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (isMoving(post.items[0]) && !customPlayer() && !picks.selecting) return;
         event.preventDefault();
         if (picks.selecting) picks.pick(post.postId);
         else view(post.postId, 0);
@@ -363,6 +365,8 @@
     // ---------- places for the other extension ----------
 
     const isMoving = (item) => item && item.kind !== "photo";
+    // The large view's player is for a video or GIF opened from the grid, and only beside the other extension.
+    const customPlayer = () => Boolean(globalThis.XKeepBeside?.here);
     function addSpace({ post, node, filled }) {
       if (filled && post.items.length && globalThis.XKeepBeside.on) node.append(space("tile", post.postId));
     }
@@ -607,12 +611,47 @@
       returnTo.node.querySelector(".pk-tile-open").focus({ preventScroll: true });
     }
 
-    function step(by) {
+    // A video or GIF stays in the large view only beside the other extension. Otherwise the grid click opens the post.
+    const canShow = (item) => !isMoving(item) || customPlayer();
+    function firstShow(post) {
+      if (!post.items.length) return 0;
+      const index = post.items.findIndex(canShow);
+      return index < 0 ? null : index;
+    }
+    // The next item the large view can show. Without the other extension, videos and GIFs are passed over.
+    function toward(postId, index, by) {
       const all = order();
-      const at = all.findIndex(({ post }) => post.postId === viewer.postId);
-      const { post } = all[at];
-      if (post.items[viewer.index + by]) view(post.postId, viewer.index + by);
-      else if (all[at + by]) view(all[at + by].post.postId, by > 0 ? 0 : Math.max(0, all[at + by].post.items.length - 1));
+      let at = all.findIndex((entry) => entry.post.postId === postId);
+      if (at < 0) return null;
+      let nextIndex = index;
+      for (;;) {
+        const post = all[at].post;
+        nextIndex += by;
+        if (post.items.length ? nextIndex >= 0 && nextIndex < post.items.length : nextIndex === 0) {
+          if (!post.items.length || canShow(post.items[nextIndex])) return { postId: post.postId, index: nextIndex };
+          continue;
+        }
+        at += by;
+        if (at < 0 || at >= all.length) return null;
+        nextIndex = by > 0 ? -1 : all[at].post.items.length || 1;
+      }
+    }
+
+    // More posts can still arrive, including after a load failure that can be retried.
+    const moreAhead = () => !status || status.more === true || status.retry === true;
+    function markArrows() {
+      if (!viewer) return;
+      const back = viewer.node.querySelector(".pk-arrow-back");
+      const next = viewer.node.querySelector(".pk-arrow-next");
+      if (back) back.hidden = !toward(viewer.postId, viewer.index, -1);
+      if (next) next.hidden = !toward(viewer.postId, viewer.index, 1) && !moreAhead();
+    }
+
+    function step(by) {
+      const next = toward(viewer.postId, viewer.index, by);
+      if (next) view(next.postId, next.index);
+      // The retry control is outside the large view, so Next asks for the failed load again.
+      else if (by > 0 && status?.retry) status.run?.();
       if (by > 0) onAsk();
       look();
     }
@@ -654,6 +693,8 @@
       const tile = tiles.get(postId);
       const { post } = tile;
       const item = post.items[index];
+      // Opening a video from a grid click is the tile's job. Moving in an open view must not close it or open a tab.
+      if (item && !canShow(item)) return;
       if (!viewer) {
         rolling.stop();
         viewer = { node: ui.floating("pk-viewer") };
@@ -699,7 +740,7 @@
       const arrow = (by, icon, label) => {
         const button = el("button", { type: "button", className: `pk-arrow pk-arrow-${icon}`, title: label }, icons[icon]());
         button.setAttribute("aria-label", label);
-        button.hidden = !post.items[index + by] && !all[at + by];
+        button.hidden = !toward(postId, index, by) && !(by > 0 && moreAhead());
         button.addEventListener("click", () => step(by));
         return button;
       };
@@ -744,7 +785,10 @@
     const hungry = () => {
       if (!root) return false;
       if (root.scrollHeight - root.scrollTop - root.clientHeight < root.clientHeight * 1.5) return true;
-      return viewer !== null && tiles.size - order().findIndex(({ post }) => post.postId === viewer.postId) < 12;
+      if (!viewer) return false;
+      // Skipping videos can leave the view far from the loaded end, with no photo left ahead of it.
+      if (!toward(viewer.postId, viewer.index, 1)) return true;
+      return tiles.size - order().findIndex(({ post }) => post.postId === viewer.postId) < 12;
     };
 
     // What's under the tiles. filter.js says when loading is stuck or finished; until then, it isn't.
@@ -1227,10 +1271,18 @@
         if (!tile) return null;
         const ids = [...tiles.keys()];
         const at = ids.indexOf(postId);
-        // The large view goes on to the next one.
+        // The large view goes on to the next one it can show.
         if (viewer?.postId === postId) {
-          const next = ids[at + 1] ?? ids[at - 1];
-          if (next) view(next, 0);
+          let found = null;
+          for (let i = at + 1; i < ids.length && !found; i += 1) {
+            const index = firstShow(tiles.get(ids[i]).post);
+            if (index !== null) found = { postId: ids[i], index };
+          }
+          for (let i = at - 1; i >= 0 && !found; i -= 1) {
+            const index = firstShow(tiles.get(ids[i]).post);
+            if (index !== null) found = { postId: ids[i], index };
+          }
+          if (found) view(found.postId, found.index);
           else closeViewer();
         }
         picks.forget(postId);
@@ -1265,10 +1317,12 @@
         if (!cards) watchTile(tile);
         picks.refresh(post);
         heard();
+        markArrows();
       },
       setStatus(next) {
         status = next;
         drawFoot();
+        markArrows();
       },
     };
   };

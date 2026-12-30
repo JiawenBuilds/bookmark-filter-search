@@ -28,7 +28,9 @@ restart. Don't remove the extension or use another folder: that would delete wha
   ![Searching bookmarks for "sunset", with seven matching posts in the grid and a Save button under the search box](screenshots/02-search.png)
 
 - **The grid** button shows everything as a wall of tiles, in the column, or as wide as you drag it. Hover to play videos and
-  GIFs, and click to see one large. Ctrl-click or middle-click opens the post in a new tab. To keep scrolling without
+  GIFs. Click a photo or a text post to see it large. A video or GIF opens in that large view only when the companion
+  extension is installed; otherwise the click opens the post, and X's own player is the one that plays it. Videos on X's
+  home timeline stay with X's player. Ctrl-click or middle-click opens the post in a new tab. To keep scrolling without
   turning the wheel, middle-click an empty space in either of X's sidebars, in the bar above the grid, or between tiles,
   and move the mouse down or up. You can also hold the button there and drag. More loads as you near the end. Click again or press Escape to stop.
 
